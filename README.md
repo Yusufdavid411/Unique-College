@@ -1,5 +1,13 @@
 # Unique College of Health Science and Technology
 
+## Start here
+
+Read [PROJECT_HANDOFF.md](PROJECT_HANDOFF.md) for the current implementation,
+verification limits, secure setup, deployment dependencies and next steps.
+Contributors must follow [AGENTS.md](AGENTS.md) and review/update the handoff before
+each push. The older setup and deployment notes below include historical context;
+the handoff and current code take precedence where they differ.
+
 Stage 1 foundation for a scalable School Management System. Production readiness
 requires the deployment and database acceptance checks described below.
 

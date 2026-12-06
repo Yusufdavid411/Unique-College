@@ -1,0 +1,399 @@
+# Start here
+
+Read this file before changing the project. Reviewed **6 December 2026 (Africa/Lagos)**
+against tracked code and Git, not just the previous chat. Application baseline:
+`c509b1875c0625c616a68bbbcc1619877f3aca5e`. The documentation commit containing this
+file follows that baseline; use `git log -1` for its ID.
+
+## 1. What we are building
+
+One progressively developed Unique College of Health Science and Technology
+platform: public website, applicant admissions, administration, staff and student
+portals. It is not five disconnected applications. Keep React, Node/Express,
+Prisma, PostgreSQL, JWT authentication and configurable permissions; do not rewrite
+it in Laravel/MySQL or replace working modules unnecessarily.
+
+### Implemented in tracked code
+
+- Public website, CEO welcome, leadership categories and image viewing, programmes,
+  contact form, news/events/gallery; admin-managed published content and settings.
+- Admin accounts/staff creation, configurable roles/permissions, audit history,
+  admissions availability, fee quotes, notification templates, analytics and search.
+- Applicant registration/login, resumable form and document journey, replacement
+  uploads, declarations, review/corrections, previews and separate official PDFs.
+- Flutterwave hosted checkout, server verification, exact quoted NGN amount/currency,
+  webhook authentication, idempotency and duplicate-payment protection. Demo checkout
+  uses the same real-account workflow; payment mode remains recorded honestly.
+- Full admissions path: account -> application fee -> saved application -> documents
+  -> submit -> admin review/verification -> accepted for screening -> screening fee
+  -> admin schedule -> screening result -> provisional offer -> applicant accepts
+  -> acceptance fee -> applicant submits acceptance form -> admin clearance -> final
+  admission, letter and student activation. Rejection/corrections remain explicit.
+- Final admission prepares a missing letter transactionally, without a separate
+  release panel. Submitted acceptance forms are automatically downloadable; never
+  fabricate the applicant's acceptance declaration. Same email/password works in
+  applicant and student portals after admission; no forced student password change.
+- Resend password reset/status messages, portal notifications, read counts, reminders
+  and retry handling. An email accepted by the provider is not proof of inbox delivery.
+- Student profile/contact/next-of-kin, academic assignments/confirmation, biodata and
+  guarantor forms, announcements, records/receipts, adviser assignments and security.
+- Admin-appointed HOD and examination officers. HOD publishes department/programme/
+  session/level/semester courses and credit units; registration windows/unit limits;
+  students submit courses, HOD approves or returns them, approved course PDF.
+- Academic scores: HOD -> departmental exam officer -> general exam officer ->
+  publication to the student's own account. Published batches are locked.
+- Course-based CBT: scheduled windows, server deadlines, resumable/autosaved answers,
+  one attempt, server-side scoring, answers hidden from students, controlled release.
+
+### Planned, not completed merely because discussed
+
+School-fee invoicing/billing beyond admissions charges, attendance, assessment/grade
+scales and GPA/CGPA, teaching timetables/course teaching assignments, formal result
+amendments, transcripts, graduation, comprehensive institutional reporting and hostel
+management. Google Drive OAuth/archive jobs/index/restoration remain **design only**.
+School/student email inbox provisioning is not implemented; Resend is transactional
+sending, not a mailbox service. See [academic workflow](docs/ACADEMIC_WORKFLOW.md)
+and [archive design](docs/ARCHIVE_DESIGN.md).
+
+## 2. Where we stopped and verification
+
+`main` is the only local/remote branch found. GitHub's advertised default is `main`;
+there is no `master`. On this review, local HEAD and remote `main` both matched
+`c509b18`; ahead/behind were zero, and no tracked application changes were pending.
+
+Relevant history (newest first):
+
+| Commit | Meaning |
+| --- | --- |
+| `c509b18` | Progress milestones, repaired queues, stage-specific batch actions, admin mobile drawer, five-minute payment history transition |
+| `71df665` | Private/non-cacheable API responses and portal-scoped authentication checks to prevent cross-origin cached login responses |
+| `0436f7f` | Bounded recovery for lazy page download failures; shared document row styling |
+| `e50358b` | Unified admission-document release, removed manual release UI and per-document dividers |
+| `6e1af3b` | Removed demo deployment/database restrictions; optional fee appendix no longer blocks letters |
+| `c4176c0` | Course registration, layered result approval and CBT |
+| `d27dad4` | Academic appointments, course catalogue and student onboarding |
+
+Latest behavior is implemented in `applicationProgress.js`, `applicationQueues.js`
+and `ApplicationStageAction.jsx`: submitted is an aggregate of submitted records;
+other tabs are current stages, not notification audiences. Verified payments update
+labels but do not automatically approve admission. Read-only views refresh on focus
+and every 15 seconds while visible; this is **polling**, not instantaneous push.
+Successful payment cards remain for five minutes, then appear in history. The
+acceptance-form link stays above history. Verified uploaded files are included in
+the shared Downloads component. Reminder errors use toast feedback.
+
+### Evidence and limitations
+
+- Prior local log for the `c509b18` work records **18 focused tests passed**, including
+  progress/queues, payment display, reminder grouping, admission handover and API
+  security. This is not a claim that the entire suite was green.
+- Prior local database integration log records **1 academic lifecycle test passed**:
+  registration, HOD approval/PDF, officer review/publication, CBT autosave/score
+  release and cross-user isolation, against an isolated PostgreSQL database.
+  Gateway responses in automated tests are fixtures, not actual merchant charges.
+- Prior chat/tool evidence and local QA scripts record headless Windows Chrome
+  checks with simulated 390/1440-pixel viewports for the latest flow, plus earlier
+  320-pixel document/recovery checks. These are browser emulations, **not physical
+  phone testing**. The scripts/screenshots are ignored local artifacts, not CI assets.
+- Earlier read-only live browser checks observed accurate submitted filters, progress
+  fields and mobile drawer, without mutating live accounts. Earlier Vercel checks
+  showed both projects Ready for this baseline. **These were November checkpoints;
+  deployment state, DNS, database migrations, email inbox delivery, merchant mode
+  and storage configuration have not been reverified in December.**
+- The December full-suite run reproduced four failures in source-text expectations:
+  document replacement UI, payment UI copy, status email copy, and student transfer
+  UI. Examine the assertions and actual behavior before changing either; do not
+  suppress tests. Some older assertions expect behavior the owner later replaced.
+- December review build/full-test results are recorded in the verification note
+  below. No migrations, seed, manual deployment, production writes or service
+  credential changes were performed for this documentation task.
+
+## 3. Architecture and repository map
+
+Everything needed to build both applications is in **this repository**. No second
+frontend/backend repository dependency was found. Live data/files, DNS, secrets,
+mail accounts and provider configuration are external, not supplied by cloning Git.
+
+| Location | Responsibility |
+| --- | --- |
+| `frontend/src/App.jsx`, `frontend/src/api/portalLinks.js` | Routes, canonical subdomain mapping and lazy portal pages |
+| `frontend/src/context/` | Authentication and applicant/student records; silent progress refresh |
+| `frontend/src/components/PortalShell.jsx`, `AdminLayout.jsx` | Shared responsive drawer/navigation |
+| `frontend/src/pages/admin/AdminApplications.jsx` | Review panel, stage filters, progress, batch actions |
+| `frontend/src/components/ApplicationDownloads.jsx`, `PrivateFilePreview.jsx` | Shared document lists; authenticated preview then optional download |
+| `frontend/src/components/FlutterwavePayment.jsx`, `frontend/src/api/paymentDisplay.js` | Checkout/verification return and five-minute success cards |
+| `frontend/src/components/AcademicWorkspace.jsx`, `AcademicOperations.jsx` | Department appointments, courses, registrations, scores and CBT authoring |
+| `frontend/src/pages/student/StudentAcademicServices.jsx` | Course registration, results and CBT attempts |
+| `frontend/src/api/moduleRecovery.js`, `AppErrorBoundary.jsx` | One bounded refresh for failed page files, readable fallback; no transaction retries |
+| `backend/src/app.js`, `server.js`, `routes/index.js` | Express app/server, CORS/private cache headers, middleware and REST route mounts |
+| `backend/src/controllers/`, `services/`, `middleware/` | Workflow transactions, policy, permission checks, validation, audit and errors |
+| `backend/src/services/paymentEligibility.js`, `flutterwave.js` | Shared verified-fee eligibility and payment gateway lifecycle |
+| `backend/src/services/admissionLetters.js`, `schoolForms.js`, `schoolDocumentsPdf.js`, `applicationPdf.js` | Letter/form eligibility, snapshots and original-template PDF rendering |
+| `backend/src/services/storage.js`, `fileAccess.js` | Portable local/S3/private Blob adapter; authenticated private-file access |
+| `backend/prisma/schema.prisma`, `backend/prisma/migrations/` | Authoritative PostgreSQL schema and committed incremental migrations |
+| `backend/assets/` | Tracked school PDF templates, font and font licence; no need for original local attachment paths |
+| `frontend/public/school-assets/` | Tracked public branding, leadership/campus images |
+| `backend/test/`, `.github/workflows/validate.yml` | Node tests, optional DB integrations; CI PostgreSQL service, migration and build steps |
+| `backend/scripts/` | Prisma direct-connection wrapper, DB check, backup and notification retry tools |
+
+Runtime uses Prisma's `DATABASE_URL`; migration/backup wrapper prefers `DIRECT_URL`,
+then `DATABASE_URL_UNPOOLED`, `POSTGRES_URL_NON_POOLING`, then `DATABASE_URL`.
+Latest migration directory is `202611040020_academic_registration_results_cbt`.
+Do not infer it is applied to a target database just from its presence in Git.
+Compatibility user roles ADMIN/STAFF/APPLICANT/STUDENT coexist with configurable
+AccessRole/UserRoleAssignment permissions and scoped AcademicAppointment records.
+See [RBAC](docs/RBAC.md), [storage](docs/STORAGE.md), [operations](docs/OPERATIONS.md).
+
+### Hosting dependencies
+
+Two Vercel projects use this repo: `uniquecollegekwali` (root frontend config,
+`frontend/dist` output) and `unique-college-api` (backend config/Express app).
+Git pushes historically triggered automatic production builds; even a docs push may
+trigger them. Do not add a duplicate manual deployment. Verify dashboard Git linkage,
+root directory and deployed SHA before assuming settings from historical CLI notes.
+`backend/vercel.json` generates Prisma Client, **not migrations**, and declares the
+daily notification retry cron. Root `vercel.json` handles SPA rewrites, canonical
+redirects and cache revalidation. `render.yaml` is a legacy alternative, not proof
+that the current API runs on Render. PostgreSQL is hosted on Neon per prior setup;
+confirm the authorized project/database before accessing it.
+
+Canonical addresses (code configuration, not a December availability guarantee):
+
+- Public: <https://www.uniquecollegekwali.com/>
+- Administration: <https://admin.uniquecollegekwali.com/>
+- Applicants: <https://apply.uniquecollegekwali.com/>
+- Staff: <https://staff.uniquecollegekwali.com/>
+- Students: <https://portal.uniquecollegekwali.com/>
+- API: <https://api.uniquecollegekwali.com/api/health>
+- Flutterwave webhook: <https://api.uniquecollegekwali.com/api/payments/flutterwave/webhook>
+
+Namecheap manages DNS. All portal frontends share the API/database, with separate
+browser token scopes. Local routes retain `/admin`, `/applicant`, `/staff`, `/student`
+prefixes; production portal hosts strip their own prefix. An API subdomain still
+uses the implemented `/api` REST prefix. Old `.edu.ng` and sandbox instructions in
+older docs are historical, not the current canonical addresses.
+
+## 4. Continue on another computer
+
+### Access and prerequisites
+
+Obtain repository/team invitations from the owner through GitHub, Vercel, Neon,
+Namecheap, Flutterwave and Resend. Get private Blob/S3 access through the authorized
+storage account. Transfer secrets using the owner's password manager or authorized
+provider secret settings, never chat, source code, screenshots or this handoff.
+Use your own GitHub/CLI login, not another person's cached session. School inbox
+hosting is separate from Resend. Do not assume the credentials formerly shared in
+chat remain valid; arrange rotation/review through the owner.
+
+Install Git, Node.js/npm (CI uses Node 24), and PostgreSQL 16-compatible server/client
+tools for a local development/test database. No Docker configuration is committed;
+Docker may host PostgreSQL independently. Three lockfiles are committed. Local
+review runtime was Node 25.2.1/npm 11.6.2, not an enforced production requirement.
+
+From an ordinary terminal, clone and install:
+
+```powershell
+git clone https://github.com/Yusufdavid411/Unique-College.git
+cd Unique-College
+git switch main
+npm ci
+npm ci --prefix backend
+npm ci --prefix frontend
+Copy-Item backend/.env.example backend/.env
+```
+
+Edit the ignored `backend/.env` for your **local development** PostgreSQL database
+and a unique development secret. Set up a separate disposable test database whose
+name contains `test`. The copied example does not contain Flutterwave/Blob settings;
+add required names listed below through secure configuration. Do not copy a
+production database URL into development/test commands.
+
+Create ignored `frontend/.env.local` with `VITE_API_URL` pointing to the local API
+origin, **without** the REST prefix. No frontend env example is tracked. Backend
+reads its env relative to backend working directory, which npm prefix scripts use.
+
+On a new, approved local development database only:
+
+```powershell
+npm run prisma:generate
+npm run prisma:deploy --prefix backend
+npm run seed
+npm run dev
+```
+
+Frontend runs at <http://localhost:5173>, API at <http://localhost:5000>.
+Local sign-ins: `/admin/login`, `/applicant/login`, `/staff/login`, `/student/login`.
+Seed needs an explicitly chosen admin password and preserves an existing password
+unless deliberately reset. `npm run prisma:migrate` invokes interactive development
+migration creation; do not use it just to bootstrap a clone or against production.
+
+Build/run independently:
+
+```powershell
+npm run build
+npm run start
+npm run dev --prefix frontend
+npm run dev --prefix backend
+```
+
+### Environment-variable inventory (names only)
+
+- Core: `NODE_ENV`, `PORT`, `CLIENT_URL`, `PUBLIC_BASE_URL`, `DATABASE_URL`,
+  `DIRECT_URL`, `DATABASE_URL_UNPOOLED`, `POSTGRES_URL_NON_POOLING`, `JWT_SECRET`,
+  `JWT_EXPIRES_IN`.
+- Initial admin/intentional reset: `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`,
+  `ADMIN_RESET_PASSWORD`.
+- Frontend build: `VITE_API_URL`. Never expose provider keys under a frontend prefix.
+- Files: `STORAGE_PROVIDER`, `UPLOAD_ROOT`, `BLOB_READ_WRITE_TOKEN`, `S3_BUCKET`,
+  `S3_REGION`, `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`,
+  `S3_FORCE_PATH_STYLE`.
+- Payments: `PAYMENT_PROVIDER`, `FLUTTERWAVE_MODE`, `FLUTTERWAVE_SECRET_KEY`,
+  `FLUTTERWAVE_WEBHOOK_HASH`, `FLUTTERWAVE_RETURN_URL`.
+- Email/retries: `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `CRON_SECRET`.
+- Analytics/operations/tests: `ANALYTICS_ENABLED`, `ANALYTICS_HASH_SECRET`,
+  `PG_DUMP_PATH`, `NEON_PROJECT_ID`, `INTEGRATION_DATABASE_URL`.
+- Platform/runtime supplied: `VERCEL`, `VERCEL_ENV`, `TEMP`, `TMPDIR`.
+
+### Validation commands and isolation
+
+Fast focused checks without database fixture setup:
+
+```powershell
+node --test backend/test/application-progress.test.js backend/test/payment-display.test.js backend/test/application-bulk-notifications.test.js backend/test/module-recovery.test.js backend/test/admission-document-ui.test.js
+npm run build --prefix frontend
+```
+
+Full suite: use a dedicated terminal and configure both database variables to the
+**same disposable test database**, never a production database. Some integrations
+use the global Prisma connection and others use the integration URL explicitly.
+The suite mutates records/settings and must not run alongside other shared-DB tests.
+Use local storage and disable external email/payment services in that terminal.
+For reproducibility, run from backend after placing test configuration in its
+ignored env file or securely exporting these variables:
+
+```powershell
+Set-Location backend
+$env:DATABASE_URL = Read-Host "Disposable test database URL"
+$env:DIRECT_URL = $env:DATABASE_URL
+$env:INTEGRATION_DATABASE_URL = $env:DATABASE_URL
+$env:JWT_SECRET = [guid]::NewGuid().ToString() + [guid]::NewGuid().ToString()
+$env:RESEND_API_KEY = ''
+$env:RESEND_FROM_EMAIL = ''
+node --input-type=module -e 'if (!/test/i.test(new URL(process.env.DATABASE_URL).pathname)) throw new Error("Disposable test database required")'
+npm run prisma:generate
+npm run prisma:deploy
+node --test --test-concurrency=1 test/*.test.js
+```
+
+Set `NODE_ENV` to the test environment, `STORAGE_PROVIDER` to local storage and
+`PAYMENT_PROVIDER` to the disabled/manual fallback in your isolated test configuration.
+Set the additional non-secret test configuration using the variable names above;
+do not inherit remote file storage or live provider credentials. Migrations in this
+example are **instructions for a future isolated setup**, not run by this handoff.
+`npm test --prefix backend` is the package's default suite command; database tests
+skip without the integration variable and default parallelism is not suitable for
+shared settings fixtures. CI currently uses the package default; inspect it before
+relying on a green or failing result. There is no committed frontend browser-test
+runner; recreate Playwright setup if UI automation is needed.
+
+Backup command from backend is `npm run backup -- <new-backup-directory>`; it needs
+PostgreSQL client tools and pauses to application writes. It supports **local upload
+volumes only** and verifies a checksum manifest. Blob/S3 exports must be obtained
+separately and paired with database backups. No verified restoration drill was
+established by this documentation review. Never commit exports or uploaded records.
+
+## 5. Decisions worth keeping
+
+- One shared portable backend/PostgreSQL and storage adapter; migrations must retain
+  records. A Linux VPS move should copy DB/files/config, not require a rewrite.
+- Keep financial history truthful: demo gateway verification advances the normal
+  admissions workflow while configured, but is not real money. Live activation
+  requires matching approved live credentials/mode and provider webhook setup.
+  Old demo payments do not automatically become live payments. Retired separate
+  sandbox API/portal projects are not dependencies. Legacy restricted-demo flags
+  no longer gate the workflow; do not reintroduce them.
+- Preserve exact quoted fee per application/offer/invitation. The owner's intended
+  charges are application NGN 5,000, screening NGN 2,000, acceptance NGN 5,000.
+  Screening/acceptance have code defaults; application price requires a saved
+  admissions policy (missing policy defaults closed with no application quote).
+  All are editable by admin; older records may retain different quotes. Never silently
+  rewrite old payments. Manual receipt upload is no longer the active payment path.
+- Documents use original tracked school PDF templates with field overlays, not
+  redesigned downloads. Admission letter needs valid configured session/dates/
+  duration; optional unapproved fee appendix is omitted, not a release blocker.
+  Example dates/durations are not institution-approved policy merely by being saved.
+- Keep applicant access after admission; no duplicate student identity/password.
+  Student/staff voluntary password change differs from mandatory admin security.
+- Custom confirmation dialogs and toasts, no browser alert/confirm/prompt. One clear
+  next action, progressive disclosure, preview before download, mobile side drawers.
+- Batch approval rechecks each record and never auto-verifies unreviewed documents.
+  API authorization/ownership is authoritative; hiding UI is not security.
+- PostgreSQL remains live authority; Google Drive must never be a live database.
+  Archive by copy + integrity verification, retain originals until independently safe.
+
+Older [deployment](docs/VERCEL_NEON_DEPLOYMENT.md), [Stage 1 worklist](docs/STAGE_1_WORKLIST.md)
+and [student handover](docs/STUDENT_HANDOVER.md) include historical CLI/Render,
+handoff-password or unfinished-portal statements. Follow this handoff plus current
+code when those differ; preserve history rather than rebuilding abandoned flows.
+
+## 6. What is not on GitHub
+
+At audit start: no local-only branches, no unpushed commits, no tracked uncommitted
+work; only untracked `.agents/` skill/reference files and `skills-lock.json`.
+These are development aids, not imported application dependencies; they are left
+untouched and will not be included in this documentation commit.
+
+Ignored local categories include secret env files, provider CLI links/authentication,
+private admin notes, uploaded media, backups, attachment originals, temporary QA
+scripts/screenshots/logs, installed dependencies and built bundles. They do not
+travel with a clone. Reinstall dependencies/rebuild bundles; recreate test scripts
+or promote sanitized tests deliberately later. Get secrets and DB/files from the
+authorized provider accounts/secure backups, not Git or old chat text. Essential
+PDF templates and public assets **are tracked**; original attachment locations are
+not required to run them. Private local export contents were not opened for this
+handoff. Do not copy machine-specific paths or account/customer records into docs.
+
+## 7. Next three steps, in order
+
+1. **Establish a clean, reproducible validation baseline.** Use Node 24, `npm ci`
+   in all three package locations, regenerate Prisma, and run focused checks/build.
+   Prepare an isolated PostgreSQL test database for serial integrations. Reconcile
+   stale source-text assertions (document UI/payment copy/status email/student
+   transfer) with approved current behavior, and investigate any real failures.
+   Verify no skips are being mistaken for passes and that records/settings clean up.
+2. **Verify the deployed admissions release before a live intake.** Authorized
+   operator checks frontend/API deployed SHA against GitHub, migration ledger,
+   canonical domains/CORS, private storage and provider modes. Exercise account ->
+   verified fees -> review -> screening -> offer -> acceptance form/clearance ->
+   automatic letter/student access, notification read state and receipts on physical
+   mobile and desktop. Check the current letter deadlines/durations and approvals;
+   do not invent official dates or mark external configuration ready without proof.
+   Confirm actual Resend delivery, webhook retries, and a restoration drill. Record
+   outcomes here without personal data. No extra sandbox portal is necessary.
+3. **Agree the next academic tranche with the school.** Verify HOD/officer scopes,
+   registration window/unit rules and CBT on isolated fixtures first. Obtain approved
+   assessment weighting/grade scales, result correction procedure, teaching
+   assignments and school-fee policy before attendance/GPA/billing/timetable work.
+   Implement the smallest agreed module with migration, permission and ownership
+   tests, mobile QA, updated docs and explicit deployment verification. Do not claim
+   the remaining institutional system is finished.
+
+### December verification note
+
+Executed on 6 December 2026 in the existing Windows checkout, using Node 25.2.1,
+npm 11.6.2 and already-installed dependencies (not a fresh `npm ci`):
+
+- `npm run build --prefix frontend`: passed; Vite reported a bundle-size warning.
+- `npm test --prefix backend`: **141 tests, 129 passed, 4 failed, 8 skipped**.
+  Failures are in `document-replacement.test.js`, `payment-ui-copy.test.js`,
+  `status-email.test.js` and `student-portal.test.js`, in the source/copy expectations
+  described above. Database integrations were skipped, not newly verified.
+- Git remote/default-branch and zero-ahead/behind checks passed before edits.
+  Validated 28 Markdown link targets across the three documentation files (local
+  targets exist; external URLs checked for syntax, not service availability).
+  Reviewed the staged diff: only PROJECT_HANDOFF.md, README.md and AGENTS.md.
+
+No new physical-device/browser/provider acceptance test, fresh installation,
+database integration, migration ledger check, backup restoration, merchant charge
+or inbox-delivery test was performed in this documentation task. Local logs are
+ignored and do not travel with the repository. Reproduce checks on the next machine.
