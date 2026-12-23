@@ -1,11 +1,11 @@
 import { NavLink, Outlet, Link, useLocation } from "react-router-dom";
-import { BriefcaseBusiness, ChevronDown, Crown, GraduationCap, Landmark, Mail, MapPin, Menu, Phone } from "lucide-react";
+import { BriefcaseBusiness, ChevronDown, Crown, GraduationCap, Landmark, Mail, MapPin, Menu, Phone, UsersRound } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { assetPaths } from "../data/siteData.js";
 import { useSchool } from "../context/SchoolContext.jsx";
 import ApplyLink from "./ApplyLink.jsx";
 import PublicVisitorTracker from "./PublicVisitorTracker.jsx";
-import { studentPortalHref } from "../api/portalLinks.js";
+import { publicPortals, studentPortalHref } from "../api/portalLinks.js";
 
 const navItems = [
   ["Home", "/"],
@@ -30,23 +30,28 @@ export default function PublicLayout() {
   const location = useLocation();
   const [open, setOpen] = useState(false);
   const [leadershipOpen, setLeadershipOpen] = useState(false);
+  const [portalsOpen, setPortalsOpen] = useState(false);
+  const portalsMenuRef = useRef(null);
+  const portalIcons = { staff: BriefcaseBusiness, student: GraduationCap, parents: UsersRound };
   const leadershipMenuRef = useRef(null);
   const isLeadershipRoute = location.pathname.startsWith("/leadership");
 
   useEffect(() => {
     setOpen(false);
     setLeadershipOpen(false);
+    setPortalsOpen(false);
   }, [location.pathname]);
 
   useEffect(() => {
     const handlePointerDown = (event) => {
+      if (portalsMenuRef.current && !portalsMenuRef.current.contains(event.target)) setPortalsOpen(false);
       if (leadershipMenuRef.current && !leadershipMenuRef.current.contains(event.target)) {
         setLeadershipOpen(false);
       }
     };
 
     const handleKeyDown = (event) => {
-      if (event.key === "Escape") setLeadershipOpen(false);
+      if (event.key === "Escape") { setLeadershipOpen(false); setPortalsOpen(false); }
     };
 
     document.addEventListener("pointerdown", handlePointerDown);
@@ -60,6 +65,7 @@ export default function PublicLayout() {
   const closeNavigation = () => {
     setOpen(false);
     setLeadershipOpen(false);
+    setPortalsOpen(false);
   };
 
   return (
@@ -78,7 +84,7 @@ export default function PublicLayout() {
           type="button"
           onClick={() => {
             setOpen(!open);
-            if (open) setLeadershipOpen(false);
+            if (open) { setLeadershipOpen(false); setPortalsOpen(false); }
           }}
           aria-label={open ? "Close navigation" : "Open navigation"}
           aria-expanded={open}
@@ -95,7 +101,7 @@ export default function PublicLayout() {
             <button
               className={`nav-dropdown-toggle ${isLeadershipRoute ? "active" : ""}`}
               type="button"
-              onClick={() => setLeadershipOpen((current) => !current)}
+              onClick={() => { setLeadershipOpen((current) => !current); setPortalsOpen(false); }}
               aria-expanded={leadershipOpen}
               aria-haspopup="menu"
             >
@@ -114,6 +120,20 @@ export default function PublicLayout() {
           {navItems.slice(2).map(([label, path]) => (
             <NavLink key={path} to={path} onClick={closeNavigation}>{label}</NavLink>
           ))}
+          <div className={`nav-dropdown ${portalsOpen ? "open" : ""}`} ref={portalsMenuRef}>
+            <button type="button" className="nav-dropdown-toggle"
+              aria-expanded={portalsOpen} aria-haspopup="menu" aria-controls="public-portals-menu"
+              onClick={() => { setPortalsOpen((current) => !current); setLeadershipOpen(false); }}>
+              Portals <ChevronDown size={15} aria-hidden="true" />
+            </button>
+            <div id="public-portals-menu" className="nav-dropdown-menu" role="menu">
+              {publicPortals().map(({ id, label, href }) => {
+                const Icon = portalIcons[id];
+                return href ? <a key={id} href={href} role="menuitem" target="_blank" rel="noopener noreferrer" onClick={closeNavigation}><Icon size={16} aria-hidden="true" /><span>{label}</span></a>
+                  : <span key={id} className="nav-portal-unavailable" role="menuitem" aria-disabled="true"><Icon size={16} aria-hidden="true" /><span>{label}<small>Coming soon</small></span></span>;
+              })}
+            </div>
+          </div>
           <ApplyLink className="nav-cta" onClick={closeNavigation}>Apply now</ApplyLink>
         </nav>
       </header>

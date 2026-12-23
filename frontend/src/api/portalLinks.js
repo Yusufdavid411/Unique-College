@@ -44,6 +44,18 @@ export function applicantLoginHref(hostname = globalThis.location?.hostname) {
   return schoolHosts.has(hostname) ? "https://apply.uniquecollegekwali.com/login" : "/applicant/login";
 }
 
+export function staffPortalHref(hostname = globalThis.location?.hostname) {
+  return schoolHosts.has(hostname) ? "https://staff.uniquecollegekwali.com/" : "/staff";
+}
+
+export function publicPortals(hostname = globalThis.location?.hostname) {
+  return [
+    { id: "staff", label: "Staff Portal", href: staffPortalHref(hostname), description: "Access your staff workspace and academic responsibilities." },
+    { id: "student", label: "Student Portal", href: studentPortalHref(hostname), description: "Access your academic records, courses and results." },
+    { id: "parents", label: "Parents Portal", href: null, description: "Follow your ward’s academic progress when this service becomes available." }
+  ];
+}
+
 export function studentPortalHref(hostname = globalThis.location?.hostname) {
   return schoolHosts.has(hostname) ? "https://portal.uniquecollegekwali.com/" : "/student";
 }

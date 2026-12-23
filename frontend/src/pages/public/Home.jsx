@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Activity, ArrowRight, BookOpen, CheckCircle2, Microscope, ShieldCheck } from "lucide-react";
+import { Activity, ArrowRight, BookOpen, BriefcaseBusiness, CheckCircle2, GraduationCap, Microscope, ShieldCheck, UsersRound } from "lucide-react";
 import { api, assetUrl } from "../../api/client.js";
 import ResponsiveCarousel from "../../components/ResponsiveCarousel.jsx";
 import Seo from "../../components/Seo.jsx";
@@ -9,6 +9,7 @@ import { useAdmissions } from "../../context/AdmissionsContext.jsx";
 import ApplyLink from "../../components/ApplyLink.jsx";
 import { assetPaths, heroSlides, leadershipWelcome, programs, stats } from "../../data/siteData.js";
 import { useSchool } from "../../context/SchoolContext.jsx";
+import { publicPortals } from "../../api/portalLinks.js";
 
 export default function Home() {
   const { schoolInfo } = useSchool();
@@ -65,6 +66,19 @@ export default function Home() {
             <ApplyLink className="button primary">Apply now <ArrowRight size={18} /></ApplyLink>
             <Link className="button ghost" to="/courses">Explore Courses</Link>
           </div>
+        </div>
+      </section>
+
+      <section className="section public-portals" aria-labelledby="public-portals-heading">
+        <div className="section-heading"><span className="eyebrow">Online services</span><h2 id="public-portals-heading">College Portals</h2></div>
+        <div className="cards-grid public-portal-grid">
+          {publicPortals().map(({ id, label, href, description }) => {
+            const Icon = { staff: BriefcaseBusiness, student: GraduationCap, parents: UsersRound }[id];
+            return <article className="feature-card" key={id}>
+              <Icon size={26} aria-hidden="true" /><h3>{label}</h3><p>{description}</p>
+              {href ? <a className="text-link" href={href} target="_blank" rel="noopener noreferrer">Open portal <ArrowRight size={16} aria-hidden="true" /></a> : <span className="portal-coming-soon">Coming soon</span>}
+            </article>;
+          })}
         </div>
       </section>
 

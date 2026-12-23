@@ -5044,3 +5044,27 @@ th {
   .application-record th, .application-record td { padding-inline: 5px; }
   .document-page-actions .button, .uploaded-document > button { min-height: 44px; }
 }
+
+
+/* Public portal navigation uses the same existing Leadership dropdown/cards. */
+.nav-dropdown-menu .nav-portal-unavailable {
+  display: flex; align-items: center; gap: 10px; min-height: 42px;
+  padding: 9px 11px; color: var(--muted); font-size: 13px; font-weight: 750;
+}
+.nav-portal-unavailable small { display: block; font-size: 11px; font-weight: 500; }
+.portal-coming-soon { display: inline-block; color: var(--muted); font-size: 14px; font-weight: 650; }
+.public-portal-grid .feature-card { display: flex; align-items: flex-start; flex-direction: column; }
+.public-portal-grid .feature-card .text-link, .public-portal-grid .portal-coming-soon { margin-top: auto; }
+@media (max-width: 1100px) {
+  .site-header .menu-button { display: grid; }
+  .site-header .main-nav {
+    position: absolute; top: 100%; left: 16px; right: 16px;
+    display: none; flex-direction: column; align-items: stretch; padding: 18px;
+    background: white; border: 1px solid var(--line); border-radius: 8px;
+    box-shadow: var(--shadow); max-height: calc(100dvh - 90px); overflow-y: auto;
+  }
+  .site-header .main-nav.open { display: flex; }
+  .site-header .nav-dropdown { width: 100%; }
+  .site-header .nav-dropdown-toggle { justify-content: space-between; width: 100%; min-height: 42px; }
+  .site-header .nav-dropdown-menu { position: static; min-width: 0; margin-top: 6px; padding: 8px; background: var(--soft); box-shadow: none; }
+}
