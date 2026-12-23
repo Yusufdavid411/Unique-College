@@ -9,7 +9,7 @@ file follows that baseline; use `git log -1` for its ID.
 
 One progressively developed Unique College of Health Science and Technology
 platform: public website, applicant admissions, administration, staff and student
-portals. It is not five disconnected applications. Keep React, Node/Express,
+portals, with a new parent/guardian portal now planned. These are not disconnected applications. Keep React, Node/Express,
 Prisma, PostgreSQL, JWT authentication and configurable permissions; do not rewrite
 it in Laravel/MySQL or replace working modules unnecessarily.
 
@@ -397,3 +397,76 @@ No new physical-device/browser/provider acceptance test, fresh installation,
 database integration, migration ledger check, backup restoration, merchant charge
 or inbox-delivery test was performed in this documentation task. Local logs are
 ignored and do not travel with the repository. Reproduce checks on the next machine.
+
+## 8. New requirement — parent and guardian portal (23 December 2026)
+
+David confirmed the school wants a dedicated parent/guardian portal so parents
+can sign in to the school's website and check their children's academic results.
+This is a requested feature, **on hold pending the school's confirmation of the parent access/login model; do not start implementing it yet**. The public site, applicant,
+admin, staff and student portals remain unchanged.
+
+### Proposed first release (login and access policy not yet approved)
+
+- Add a parent/guardian entry to the existing website; a proposed dedicated
+  `parents.uniquecollegekwali.com` subdomain can follow the existing portal
+  routing pattern after the domain/DNS decision. Reuse the existing React,
+  Express, Prisma and PostgreSQL application, rather than a separate database.
+- If the school confirms parent sign-in, give parents independent secure accounts, scoped sessions and password
+  recovery. Never use or share the student's password.
+- Link a parent/guardian to one or more students through a verified school-admin
+  approval process. The school must approve the relationship and applicable
+  student consent/authorization, especially for adult students. A name,
+  matriculation number or next-of-kin email alone must not create access.
+- A parent may switch among their authorized linked students. Their first
+  release is read-only academic results: show only the student's own already
+  published results, by academic session/semester. Do not expose draft scores,
+  examination answer keys, other students' marks, private application documents
+  or unrelated personal/financial records. Parents cannot approve or edit results.
+- Enforce every relationship and publication check server-side. Record relationship
+  creation, approval and revocation in audit history. Revocation or account
+  suspension must immediately deny further access; avoid cross-portal token/cache
+  leakage. Reuse the existing result publication chain rather than creating a
+  parallel result authority.
+- Test no access without an approved link, cross-parent isolation, multiple
+  linked students, withheld/draft results, revoked links, login scope and mobile
+  display, using isolated fixtures. No live invitations or account changes until
+  the school has approved the access policy and production rollout.
+
+Attendance, fee balances, notices, messaging or parent payment functionality
+may be discussed as later extensions; they are not assumed approved by this
+request to view results. Prioritize verified existing admissions and academic
+baseline and obtain school decisions on grading, fees, teaching assignments and
+parent authorization. Build the remaining work incrementally.
+
+### Research references (23 December 2026; no implementation)
+
+- [Caleb University parent guide](https://admissions.calebuniversity.edu.ng/downloads/7/fetch):
+  students enter a parent email, parents confirm it and sign in; one account can
+  cover multiple wards. Their additional fee, attendance and course-registration
+  views are examples, not requirements for Unique College. Prefer this verified
+  email invitation pattern if the school approves a login.
+- [University of Ibadan](https://ui.edu.ng/news/university-ibadan-parents-portal):
+  parent access to academic progress from admission to graduation.
+- [Godfrey Okoye University](https://gouni.edu.ng/gouni-parent-result-portal-access/):
+  parent result access using student registration number and a separate result
+  password, session and semester selection. Do not replicate shared default
+  credentials or expose student identity before authorization.
+- [YABATECH](https://portal.yabatech.edu.ng/portal/home/): separate parent/guardian
+  access to results and academic profile.
+
+David explicitly requested that parent portal development wait until the school
+confirms whether/how parents will sign in. Continue the existing platform's other
+unfinished modules instead; do not add new parent routes, schema or accounts yet.
+
+### December 23 read-only review
+
+Reviewed the Mac checkout and current handoff, documentation and routes; local
+HEAD was 8bd1d04 and clean before this documentation revision. All five existing
+canonical public/portal host roots and /api/health returned HTTP 200. That
+confirms HTTP reachability only, not deployment SHA, private workflows, database
+migrations, payment or mail delivery. No accounts, records, database, production
+settings or deployed application code were changed during the review.
+
+Local Mac preparation: restored locked root, frontend and backend dependencies using Node 24.11.1 and npm 11.6.2 (npm ci, install scripts disabled); Vite frontend build succeeded with the existing large-bundle warning. No deployment, migration, seed, external-provider or live account actions were taken.
+
+Prisma Client generated successfully. The full backend test run used serial execution, synthetic local-only DB URL, no integration database or external payment/email credentials. Results: 141 total, 129 passed, 4 failed, 8 skipped; same four assertions as the December 6 review (document replacement, payment UI copy, status email and student transfer UI). No database integration or live acceptance test is claimed. Next: reconcile those assertions against current verified behavior and establish a disposable PostgreSQL fixture database.
