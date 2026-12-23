@@ -42,6 +42,9 @@ import { canonicalPortalHref, portalPath, portalScope } from "./api/portalLinks.
 const DepartmentStudents = lazy(() => import("./components/DepartmentStudents.jsx"));
 const SchoolFeeWorkspace = lazy(() => import("./components/SchoolFeeWorkspace.jsx"));
 const StudentFees = lazy(() => import("./pages/student/StudentFees.jsx"));
+const AdminAcademicRecords = lazy(() => import("./pages/admin/AdminAcademicRecords.jsx"));
+const StudentTranscriptRecords = lazy(() => import("./pages/student/StudentTranscriptRecords.jsx"));
+const CompletionWorkspace = lazy(() => import("./components/CompletionWorkspace.jsx"));
 const TeachingWorkspace = lazy(() => import("./components/TeachingWorkspace.jsx"));
 const TimetableWorkspace = lazy(() => import("./components/TimetableWorkspace.jsx"));
 const StudentAttendance = lazy(() => import("./pages/student/StudentAttendance.jsx"));
@@ -127,6 +130,7 @@ export default function App() {
           <Route path="timetable" element={<TimetableWorkspace />} />
           <Route path="fees" element={<StudentFees />} />
           <Route path="results" element={<StudentResults />} />
+          <Route path="transcripts" element={<StudentTranscriptRecords />} />
           <Route path="cbt" element={<StudentCbt />} />
           <Route path="records" element={<StudentRecords />} />
           <Route path="school-forms/:kind" element={<SchoolFormEditor />} />
@@ -141,6 +145,7 @@ export default function App() {
           <Route index element={<StaffDashboard />} />
           <Route path="students" element={<StaffStudents />} />
           <Route path="academic" element={<AcademicWorkspace />} />
+          <Route path="completion" element={<CompletionWorkspace />} />
           <Route path="teaching" element={<TeachingWorkspace />} />
           <Route path="department-students" element={<DepartmentStudents />} />
           <Route path="timetable" element={<TimetableWorkspace />} />
@@ -179,6 +184,7 @@ export default function App() {
         <Route path="students" element={<AdminStudents />} />
         <Route path="students/:id" element={<AdminStudentRecord />} />
         <Route path="academic" element={<AdminAcademic />} />
+        <Route path="academic-records" element={<AdminAcademicRecords />} />
         <Route path="teaching" element={<TeachingWorkspace />} />
           <Route path="department-students" element={<DepartmentStudents />} />
           <Route path="timetable" element={<TimetableWorkspace />} />

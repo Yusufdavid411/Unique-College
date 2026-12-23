@@ -9,7 +9,7 @@ import { portalPath } from "../../api/portalLinks.js";
 
 export default function StaffLayout() {
   const { user } = useAuth();
-  const links = [["Dashboard", "/staff", LayoutDashboard], ["Academic workspace", "/staff/academic", BookOpen], ["Teaching & attendance", "/staff/teaching", ClipboardCheck], ["Timetable", "/staff/timetable", CalendarDays], ["Department students", "/staff/department-students", Users], ...(user.permissions.includes("advisees.read") ? [["My students", "/staff/students", Users]] : []), ...(user.permissions.includes("school_fees.read") ? [["School fees", "/staff/fees", Wallet]] : []), ["Profile & access", "/staff/profile", UserRound], ["Settings", "/staff/settings", Settings]];
+  const links = [["Dashboard", "/staff", LayoutDashboard], ["Academic workspace", "/staff/academic", BookOpen], ["Programme completion", "/staff/completion", ClipboardCheck], ["Teaching & attendance", "/staff/teaching", ClipboardCheck], ["Timetable", "/staff/timetable", CalendarDays], ["Department students", "/staff/department-students", Users], ...(user.permissions.includes("advisees.read") ? [["My students", "/staff/students", Users]] : []), ...(user.permissions.includes("school_fees.read") ? [["School fees", "/staff/fees", Wallet]] : []), ["Profile & access", "/staff/profile", UserRound], ["Settings", "/staff/settings", Settings]];
   return <PortalShell title="Staff portal" accountScope="staff" links={links}><Outlet /></PortalShell>;
 }
 

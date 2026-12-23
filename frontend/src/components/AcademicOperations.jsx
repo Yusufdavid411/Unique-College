@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, apiErrorMessage } from "../api/client.js";
 import { useConfirmation } from "../context/ConfirmationContext.jsx";
 import { ErrorToast } from "./ToastNotifications.jsx";
+import ResultCorrections from "./ResultCorrections.jsx";
 
 const watIso = (value) => new Date(value + "+01:00").toISOString();
 export default function AcademicOperations({ filter, programmes }) {
@@ -63,6 +64,7 @@ function CourseResults({ courseId }) {
   const confirm = useConfirmation();
   const [record, setRecord] = useState(null);
   const [scores, setScores] = useState({});
+  const [componentScores, setComponentScores] = useState({});
   const [revision, setRevision] = useState(0);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -73,13 +75,14 @@ function CourseResults({ courseId }) {
       if (controller.signal.aborted) return;
       setRecord(data.data);
       setScores(Object.fromEntries((data.data.batch?.entries || []).map((item) => [item.registrationItemId, String(item.score)])));
+      setComponentScores(Object.fromEntries((data.data.batch?.entries || []).map((item) => [item.registrationItemId, Object.fromEntries((item.componentScores || []).map(part => [part.name, String(part.score)]))])));
     }).catch((failure) => { if (!controller.signal.aborted) setError(apiErrorMessage(failure)); });
     return () => controller.abort();
   }, [courseId, revision]);
   async function save(event) {
     event.preventDefault(); if (busy) return; setBusy(true); setError("");
     try {
-      await api.put(`/academic-flow/courses/${courseId}/results`, { version: record.batch?.updatedAt || null, scores: record.students.map(({ id }) => ({ registrationItemId: id, score: Number(scores[id]) })) });
+      await api.put(`/academic-flow/courses/${courseId}/results`, { version: record.batch?.updatedAt || null, scores: record.students.map(({ id }) => ({ registrationItemId: id, ...(record.gradingPolicy ? { componentScores: record.gradingPolicy.components.map(({ name }) => ({ name, score: Number(componentScores[id]?.[name]) })) } : { score: Number(scores[id]) }) })) });
       setRevision((value) => value + 1);
     } catch (failure) { setError(apiErrorMessage(failure)); }
     finally { setBusy(false); }
@@ -97,13 +100,20 @@ function CourseResults({ courseId }) {
   return <details open className="settings-panel"><summary>Course results</summary><ErrorToast message={error} />
     {!record ? <p>Loading class list…</p> : <div className="student-form"><p>Status: {record.batch?.status || "No result batch"} · {record.students.length} approved registrations</p>{record.batch?.reviewNote && <p>{record.batch.reviewNote}</p>}
       <form className="student-form" onSubmit={save}><fieldset disabled={busy || !editable}>
-        <legend>Scores out of 100</legend>{record.students.map((student) => <label key={student.id}>{student.name} · {student.studentNumber}<input type="number" min={0} max={100} step="0.01" required value={scores[student.id] ?? ""} onChange={(event) => setScores({ ...scores, [student.id]: event.target.value })} /></label>)}
+        <legend>{record.gradingPolicy ? "Approved assessment components (each out of 100)" : "Scores out of 100"}</legend>
+        {record.gradingPolicy ? <p>Policy: {record.gradingPolicy.name}. Overall scores are calculated using the approved weights.</p> : <p>Legacy overall-score workflow. No approved grading policy applies to this batch, so no GPA is inferred.</p>}
+        {record.students.map((student) => record.gradingPolicy ? <section className="student-card" key={student.id}>
+          <h3>{student.name} · {student.studentNumber}</h3>
+          <div className="student-field-grid">{record.gradingPolicy.components.map(part => <label key={part.name}>{part.name} ({part.weight}%)<input type="number" min={0} max={100} step="0.01" required value={componentScores[student.id]?.[part.name] ?? ""} onChange={(event) => setComponentScores(current => ({ ...current, [student.id]: { ...current[student.id], [part.name]: event.target.value } }))} /></label>)}</div>
+          {scores[student.id] !== undefined && <p>Last saved score: {scores[student.id]} / 100 {record.batch?.entries.find(entry => entry.registrationItemId === student.id)?.grade?.label && " · Grade " + record.batch.entries.find(entry => entry.registrationItemId === student.id).grade.label}</p>}
+        </section> : <label key={student.id}>{student.name} · {student.studentNumber}<input type="number" min={0} max={100} step="0.01" required value={scores[student.id] ?? ""} onChange={(event) => setScores({ ...scores, [student.id]: event.target.value })} /></label>)}
       </fieldset>{editable && record.students.length > 0 && <div><button className="button secondary" type="submit" disabled={busy}>Save result batch</button></div>}</form>
       {record.action && <><label>Review note<textarea value={note} maxLength={1000} disabled={busy} onChange={(event) => setNote(event.target.value)} /></label><div className="document-page-actions">
         <button className="button primary" type="button" disabled={busy} onClick={() => transition(record.action)}>{{ SUBMIT: "Send to department exam officer", FORWARD: "Send to general exam officer", PUBLISH: "Publish results to students" }[record.action]}</button>
         {record.action !== "SUBMIT" && <button className="button secondary" type="button" disabled={busy || note.trim().length < 5} onClick={() => transition("RETURN")}>Return to HOD</button>}
       </div></>}
       {record.batch?.history?.length > 0 && <details><summary>Review history</summary><ol>{record.batch.history.map((item, index) => <li key={index}>{item.action} · {new Date(item.at).toLocaleString("en-NG")}{item.note ? " · " + item.note : ""}</li>)}</ol></details>}
+      {record.batch?.status === "PUBLISHED" && <ResultCorrections key={courseId + ":" + revision} record={record} onChange={() => setRevision(value => value + 1)} />}
     </div>}
   </details>;
 }

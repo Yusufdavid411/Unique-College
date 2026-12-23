@@ -103,3 +103,39 @@ See [Teaching timetable](TEACHING_TIMETABLE.md) for scoped scheduling, dated
 class meetings, collision detection, student/staff visibility, edit/cancellation
 and deployment boundaries. This extends the teaching assignment/attendance
 candidate without changing the current exam, result or admission workflows.
+## Grading and private academic records (feature-branch candidate)
+
+Institutional administrators configure a draft grading policy for a programme and
+session, including grade bands, maximum points, component weights summing to 100%,
+and an explicit repeated-course rule. An explicit institutional approval locks
+that policy. No default grade scale, pass threshold, assessment weights, repeat
+rule or degree classification is supplied. New results under an approved policy
+require component scores, with weighted overall scores calculated server-side.
+Existing unpublished batches must finish before approval; old published results
+are not automatically regraded. Grade, semester GPA and programme-wide CGPA
+appear within the existing student Results page. Calculations are credit-weighted;
+missing, pending, ungraded or incompatible-policy results withhold affected
+averages rather than inventing zero grades. GPA counts all graded semester attempts;
+CGPA follows the configured all-attempts or latest-attempt rule. Same-term repeated
+course ambiguity requires registry review. Students are scoped to confirmed enrolments.
+
+Published results stay locked. HOD initiates a correction from the current effective
+score and correction version, supplying a reason; department then general academic
+review must approve it before the amended result is effective. Corrected scores and
+components are preserved separately from the original, with audit history. Existing
+approval-role and department boundaries remain enforced.
+
+Students request a private transcript for their programme. Registry previews the
+published-result snapshot and must explicitly confirm it before issuing an immutable
+private PDF snapshot. Students can retrieve only their own issued documents. Missing
+approved-registration results are disclosed. No transcript is sent externally or made
+public, and it is not evidence of graduation. A scoped HOD or administrator records
+completion for a confirmed admitted student; the administrator must explicitly verify
+institutional requirements and approve the record before a student can see it. No
+school eligibility rules, automatic graduation, public award records, seal or signature
+are invented. Session/programme and current HOD appointment are checked by the server.
+
+Apply migration 202612240023_grading_records only after separate release review;
+configure the school's approved grading and assessment rules before operational use.
+Existing admissions and approval routes remain compatible. Candidate validated on
+isolated synthetic PostgreSQL records only; production has not been modified.

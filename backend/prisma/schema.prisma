@@ -401,6 +401,8 @@ model StudentProfile {
   user User @relation(fields: [userId], references: [id], onDelete: Restrict)
   application Application @relation(fields: [applicationId], references: [id], onDelete: Restrict)
   enrolments StudentEnrolment[]
+  transcriptRequests AcademicTranscriptRequest[]
+  completionRecords AcademicCompletionRecord[]
   @@map("student_profiles")
 }
 
@@ -426,6 +428,9 @@ model AcademicProgramme {
   courses AcademicCourse[]
   registrationWindows CourseRegistrationWindow[]
   schoolFeeSchedules SchoolFeeSchedule[]
+  gradingPolicies AcademicGradingPolicy[]
+  transcriptRequests AcademicTranscriptRequest[]
+  completionRecords AcademicCompletionRecord[]
   @@index([departmentId])
   @@map("academic_programmes")
 }
@@ -440,6 +445,7 @@ model AcademicSession {
   courses AcademicCourse[]
   registrationWindows CourseRegistrationWindow[]
   schoolFeeSchedules SchoolFeeSchedule[]
+  gradingPolicies AcademicGradingPolicy[]
   @@map("academic_sessions")
 }
 
@@ -584,6 +590,8 @@ model CourseResultBatch {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   publishedAt DateTime?
+  gradingPolicyId String?
+  gradingPolicy AcademicGradingPolicy? @relation(fields: [gradingPolicyId], references: [id], onDelete: Restrict)
   course AcademicCourse @relation(fields: [courseId], references: [id], onDelete: Restrict)
   entries CourseResultEntry[]
   @@map("course_result_batches")
@@ -594,6 +602,8 @@ model CourseResultEntry {
   batchId String
   registrationItemId String
   score Decimal @db.Decimal(5, 2)
+  componentScores Json?
+  corrections AcademicResultCorrection[]
   batch CourseResultBatch @relation(fields: [batchId], references: [id], onDelete: Restrict)
   registrationItem CourseRegistrationItem @relation(fields: [registrationItemId], references: [id], onDelete: Restrict)
   @@unique([batchId, registrationItemId])
@@ -832,4 +842,84 @@ model SchoolFeePayment {
   invoice SchoolFeeInvoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
   @@unique([invoiceId, mode])
   @@map("school_fee_payments")
+}
+
+model AcademicGradingPolicy {
+  id String @id @default(uuid())
+  programmeId String
+  sessionId String
+  name String
+  scaleMax Decimal @db.Decimal(5, 2)
+  components Json
+  bands Json
+  repeatRule String
+  status String @default("DRAFT")
+  createdBy String
+  approvedBy String?
+  approvedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  programme AcademicProgramme @relation(fields: [programmeId], references: [id], onDelete: Restrict)
+  session AcademicSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  batches CourseResultBatch[]
+  @@unique([programmeId, sessionId])
+  @@map("academic_grading_policies")
+}
+
+model AcademicResultCorrection {
+  id String @id @default(uuid())
+  entryId String
+  oldScore Decimal @db.Decimal(5, 2)
+  newScore Decimal @db.Decimal(5, 2)
+  componentScores Json?
+  reason String
+  status String @default("DEPARTMENT_REVIEW")
+  history Json @default("[]")
+  createdBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  appliedAt DateTime?
+  entry CourseResultEntry @relation(fields: [entryId], references: [id], onDelete: Restrict)
+  @@index([entryId, status])
+  @@map("academic_result_corrections")
+}
+
+model AcademicTranscriptRequest {
+  id String @id @default(uuid())
+  studentId String
+  programmeId String
+  purpose String
+  status String @default("REQUESTED")
+  reviewNote String?
+  reviewedBy String?
+  issuedAt DateTime?
+  snapshot Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  student StudentProfile @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  programme AcademicProgramme @relation(fields: [programmeId], references: [id], onDelete: Restrict)
+  @@index([studentId, createdAt])
+  @@index([status, createdAt])
+  @@map("academic_transcript_requests")
+}
+
+model AcademicCompletionRecord {
+  id String @id @default(uuid())
+  studentId String
+  programmeId String
+  qualification String
+  completionDate DateTime
+  reviewBasis String
+  status String @default("PENDING")
+  createdBy String
+  reviewedBy String?
+  reviewedAt DateTime?
+  reviewNote String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  student StudentProfile @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  programme AcademicProgramme @relation(fields: [programmeId], references: [id], onDelete: Restrict)
+  @@unique([studentId, programmeId])
+  @@index([status, updatedAt])
+  @@map("academic_completion_records")
 }

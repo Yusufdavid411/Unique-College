@@ -1,0 +1,31 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { validatePolicy, weightedScore, gradeForScore, averageGrades } from "../src/services/gradingRecords.js";
+const fixture = { name: "Fictional scale", scaleMax: 5, components: [{ name: "Assessment", weight: 40.01 }, { name: "Final", weight: 59.99 }], bands: [{ label: "Low", minimum: 0, points: 0 }, { label: "Mid", minimum: 59.37, points: 3.25 }, { label: "High", minimum: 80.12, points: 5 }], repeatRule: "ALL_ATTEMPTS" };
+test("weights and grade bands are explicit, exact and gap-free", () => {
+  const policy = { ...validatePolicy(fixture), status: "APPROVED" };
+  assert.equal(weightedScore(policy,[{name:"Assessment",score:73.37},{name:"Final",score:50.04}]).score,59.37);
+  assert.equal(gradeForScore(59.36,policy).label,"Low");
+  assert.equal(gradeForScore(59.37,policy).points,3.25);
+  assert.equal(gradeForScore(100,policy).label,"High");
+  assert.equal(gradeForScore(100,{...policy,status:"DRAFT"}),null);
+  assert.throws(()=>weightedScore({...policy,status:"DRAFT"},[{name:"Assessment",score:50},{name:"Final",score:50}]),/approved/i);
+  assert.throws(()=>weightedScore(policy,[{name:"Assessment",score:50},{name:"Assessment",score:50}]),/every approved/);
+  assert.throws(()=>validatePolicy({...fixture,components:[{name:"Only",weight:99.99}]}),/exactly 100%/);
+  assert.throws(()=>validatePolicy({...fixture,bands:fixture.bands.slice(1)}),/begin at 0/);
+  assert.throws(()=>validatePolicy({...fixture,bands:[fixture.bands[0], {...fixture.bands[1],minimum:0}, fixture.bands[2]]}),/distinct thresholds/);
+});
+test("GPA uses exact credit weights and never substitutes missing grades with zeros", () => {
+  const grade = (points, scaleMax=5,repeatRule="ALL_ATTEMPTS")=>({label:"fixture",points,scaleMax,repeatRule});
+  const rows=[{id:"1",code:"T1",sessionDate:"2026-01-01",semester:1,creditUnits:3,grade:grade(3.25)},{id:"2",code:"T2",sessionDate:"2026-01-01",semester:1,creditUnits:1,grade:grade(5)}];
+  assert.equal(averageGrades(rows).value,3.69);
+  assert.equal(averageGrades(rows,1).value,null);
+  assert.equal(averageGrades([{...rows[0],grade:null}]).value,null);
+  assert.equal(averageGrades([rows[0],{...rows[1],grade:grade(4,4)}]).value,null);
+  assert.equal(averageGrades([{...rows[0],grade:grade(0)}]).value,0);
+  assert.equal(averageGrades([]).value,null);
+  const repeated=[{...rows[0],grade:grade(3.25,5,"LATEST_ATTEMPT")},{...rows[1],code:"T1",sessionDate:"2027-01-01",grade:grade(5,5,"LATEST_ATTEMPT")}];
+  assert.equal(averageGrades(repeated,0,true).value,5);
+  assert.equal(averageGrades(repeated.map((row,i)=>({...row,grade:grade(i?5:3.25)})),0,true).value,3.69);
+  assert.equal(averageGrades([repeated[0],{...repeated[1],grade:grade(5)}],0,true).value,null);
+});

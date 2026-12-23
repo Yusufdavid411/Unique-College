@@ -6,6 +6,7 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import { ok } from "../utils/apiResponse.js";
 import { auditedMutation } from "../services/audit.js";
 import { departmentCourseAccess } from "../services/academicResponsibilities.js";
+import { scoreSchema, componentScoresSchema, policyForCourse, weightedScore, effectiveEntry, appliedCorrections, programmeResults, courseRosterWhere } from "../services/gradingRecords.js";
 import { courseRegistrationPdf } from "../services/courseRegistrationPdf.js";
 import { fail, uuid, versionSchema, courseDetails, hasAcademicResponsibility, canReviewAcademicCourse, checkVersion, activeEnrolment, registrationScope, assertRegistrationSelection } from "../services/academicFlow.js";
 
@@ -92,29 +93,41 @@ router.get("/courses/:id/results", staff, asyncHandler(async (req, res) => {
   const course = await prisma.academicCourse.findUnique({ where: { id: uuid.parse(req.params.id) } });
   if (!course || !await canReviewAcademicCourse(prisma, req.user, course)) throw fail("Course not found in your scope.", 404);
   const [items, batch] = await Promise.all([
-    prisma.courseRegistrationItem.findMany({ where: { courseId: course.id, registration: { status: "APPROVED" } }, include: { registration: { include: { enrolment: { include: { student: { include: { user: { select: { name: true } }, application: { select: { studentNumber: true } } } } } } } } }, orderBy: { id: "asc" }, take: 500 }),
-    prisma.courseResultBatch.findUnique({ where: { courseId: course.id }, include: { entries: true } })
+    prisma.courseRegistrationItem.findMany({ where: courseRosterWhere(course), include: { registration: { include: { enrolment: { include: { student: { include: { user: { select: { name: true } }, application: { select: { studentNumber: true } } } } } } } } }, orderBy: { id: "asc" }, take: 500 }),
+    prisma.courseResultBatch.findUnique({ where: { courseId: course.id }, include: { entries: { include: { corrections: appliedCorrections } }, gradingPolicy: true } })
   ]);
+  const gradingPolicy = batch?.status === "PUBLISHED" ? batch.gradingPolicy : await policyForCourse(prisma, course);
+  if (batch) batch.entries = batch.entries.map(entry => { const { corrections, ...safe } = entry; return { ...safe, ...effectiveEntry(entry, batch.gradingPolicy), baseScore: Number(entry.score), correctionVersion: corrections?.[0]?.id || null }; });
   const editable = await departmentCourseAccess(prisma, req.user, course.departmentId);
   const action = !batch ? null : batch.status === "DRAFT" && editable ? "SUBMIT"
     : batch.status === "DEPARTMENT_REVIEW" && await hasAcademicResponsibility(prisma, req.user, course.departmentId, "DEPARTMENT_EXAM_OFFICER") ? "FORWARD"
       : batch.status === "GENERAL_REVIEW" && await hasAcademicResponsibility(prisma, req.user, null, "GENERAL_EXAM_OFFICER") ? "PUBLISH" : null;
-  ok(res, { course, batch, editable, action, students: items.map((item) => ({ id: item.id, name: item.registration.enrolment.student.user.name, studentNumber: item.registration.enrolment.student.application.studentNumber })) });
+  ok(res, { course, batch, gradingPolicy, editable, action, students: items.map((item) => ({ id: item.id, name: item.registration.enrolment.student.user.name, studentNumber: item.registration.enrolment.student.application.studentNumber })) });
 }));
 router.put("/courses/:id/results", staff, asyncHandler(async (req, res) => {
   const courseId = uuid.parse(req.params.id);
-  const input = z.object({ version: versionSchema, scores: z.array(z.object({ registrationItemId: uuid, score: z.number().finite().min(0).max(100).multipleOf(0.01) }).strict()).min(1).max(500) }).strict().parse(req.body);
+  const input = z.object({ version: versionSchema, scores: z.array(z.object({ registrationItemId: uuid, score: scoreSchema.optional(), componentScores: componentScoresSchema.optional() }).strict().refine(value => (value.score !== undefined) !== (value.componentScores !== undefined), "Supply one score or the configured component scores.")).min(1).max(500) }).strict().parse(req.body);
   ok(res, await auditedMutation(prisma, { actorId: req.user.id, action: "results.draft_saved", targetType: "result_batch" }, async (database) => {
     const course = await database.academicCourse.findUnique({ where: { id: courseId } });
     if (!course || !await departmentCourseAccess(database, req.user, course.departmentId)) throw fail("Only the course department's HOD may upload results.", 403);
     const current = await database.courseResultBatch.findUnique({ where: { courseId } });
     checkVersion(current, input.version);
     if (current && current.status !== "DRAFT") throw fail("Submitted or published results cannot be overwritten.");
-    const items = await database.courseRegistrationItem.findMany({ where: { courseId, registration: { status: "APPROVED" } }, select: { id: true } });
+    const items = await database.courseRegistrationItem.findMany({ where: courseRosterWhere(course), select: { id: true } });
     if (new Set(input.scores.map((item) => item.registrationItemId)).size !== input.scores.length || items.length !== input.scores.length || input.scores.some((item) => !items.some(({ id }) => id === item.registrationItemId))) throw fail("Supply one score for every approved registered student in this course.", 422);
+    const policy = await policyForCourse(database, course);
+    const scores = input.scores.map(({ registrationItemId, score, componentScores }) => {
+      if (policy) {
+        if (!componentScores) throw fail("Supply the approved assessment component scores rather than an overall score.", 422);
+        return { registrationItemId, ...weightedScore(policy, componentScores) };
+      }
+      if (score === undefined) throw fail("No grading policy is approved for this course; only the legacy overall-score workflow is available.", 422);
+      return { registrationItemId, score };
+    });
     if (current) await database.courseResultEntry.deleteMany({ where: { batchId: current.id } });
-    return current ? database.courseResultBatch.update({ where: { id: current.id }, data: { entries: { create: input.scores } }, include: { entries: true } })
-      : database.courseResultBatch.create({ data: { courseId, createdBy: req.user.id, entries: { create: input.scores } }, include: { entries: true } });
+    const gradingPolicyId = policy?.id || null;
+    return current ? database.courseResultBatch.update({ where: { id: current.id }, data: { gradingPolicyId, entries: { create: scores } }, include: { entries: true } })
+      : database.courseResultBatch.create({ data: { courseId, createdBy: req.user.id, gradingPolicyId, entries: { create: scores } }, include: { entries: true } });
   }, { isolationLevel: "Serializable", maxWait: 10000, timeout: 25000 }));
 }));
 router.post("/results/:id/transition", staff, asyncHandler(async (req, res) => {
@@ -128,7 +141,9 @@ router.post("/results/:id/transition", staff, asyncHandler(async (req, res) => {
     if (!stage || !await hasAcademicResponsibility(database, req.user, batch.course.departmentId, stage[1])) throw fail("You cannot act on this result stage.", 403);
     if (input.action !== stage[0] && !(input.action === "RETURN" && batch.status !== "DRAFT" && input.note.length >= 5)) throw fail("Choose the next stage or supply a reason to return the results.");
     if (input.action !== "RETURN") {
-      const expected = await database.courseRegistrationItem.count({ where: { courseId: batch.courseId, registration: { status: "APPROVED" } } });
+      const policy = await policyForCourse(database, batch.course);
+      if (policy && batch.gradingPolicyId !== policy.id) throw fail("Return this batch to the HOD to apply the approved assessment policy.");
+      const expected = await database.courseRegistrationItem.count({ where: courseRosterWhere(batch.course) });
       if (!expected || expected !== batch.entries.length) throw fail("The approved class list changed. Refresh and complete every score.");
     }
     const next = input.action === "RETURN" ? "DRAFT" : stage[2];
@@ -138,8 +153,9 @@ router.post("/results/:id/transition", staff, asyncHandler(async (req, res) => {
 }));
 router.get("/student/results", student, asyncHandler(async (req, res) => {
   const enrolmentId = uuid.parse(req.query.enrolmentId);
-  await activeEnrolment(prisma, req.user.id, enrolmentId, false);
-  ok(res, await prisma.courseResultEntry.findMany({ where: { registrationItem: { registration: { enrolmentId, status: "APPROVED" } }, batch: { status: "PUBLISHED" } },
-    select: { id: true, score: true, batch: { select: { publishedAt: true } }, registrationItem: { select: { code: true, title: true, creditUnits: true, registration: { select: { semester: true } } } } }, orderBy: { id: "asc" } }));
+  const enrolment = await activeEnrolment(prisma, req.user.id, enrolmentId, false);
+  const result = await programmeResults(prisma, enrolment.studentId, enrolment.programmeId);
+  const rows = result.rows.filter(row => row.enrolmentId === enrolmentId);
+  ok(res, rows.map(row => ({ id: row.id, score: row.score, grade: row.grade, corrected: row.corrected, registrationItem: { code: row.code, title: row.title, creditUnits: row.creditUnits, registration: { semester: row.semester } } })));
 }));
 export default router;

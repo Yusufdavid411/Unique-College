@@ -9,6 +9,7 @@ const items = [
   ["Screening & exams", "/admin/screening", LayoutDashboard, "applications.review"],
   ["Students", "/admin/students", Users, "students.read"],
   ["Academic setup", "/admin/academic", LayoutDashboard, "academic.manage"],
+  ["Academic records", "/admin/academic-records", ClipboardCheck, "academic.manage"],
   ["Teaching & attendance", "/admin/teaching", ClipboardCheck, "academic.manage"],
   ["Department students", "/admin/department-students", Users, "academic.manage"],
   ["Teaching timetable", "/admin/timetable", CalendarDays, "academic.manage"],
