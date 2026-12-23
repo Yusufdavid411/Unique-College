@@ -89,10 +89,10 @@ test("applicant purchase, closure and admission approval enforce the full accoun
     const schedule = { ids: [application.id], date: new Date(Date.now() + 86400000).toISOString(), venue: "Fixture examination hall", instructions: "Bring your identification." };
     assert.equal((await call("/screening/schedule", "POST", schedule, session.token)).status, 403);
     assert.equal((await call("/screening/schedule", "POST", { ...schedule, ids: [application.id, application.id] }, adminToken)).status, 422);
-    assert.equal((await call("/screening/schedule", "POST", schedule, adminToken)).status, 200);
-    const repeatSchedule = await call("/screening/schedule", "POST", schedule, adminToken);
-    assert.equal((await repeatSchedule.json()).data.scheduled, 0);
-    assert.equal((await prisma.application.findUnique({ where: { id: application.id } })).screeningFeeAmount.toString(), "2000");
+    // Current workflow: review -> explicitly accept for screening -> verified fee -> schedule.
+    assert.equal((await call("/screening/schedule", "POST", schedule, adminToken)).status, 409);
+    assert.equal((await call("/applications/" + application.id + "/status", "PATCH", { status: "SCREENING_APPROVED" }, adminToken)).status, 200);
+    assert.equal((await call("/screening/schedule", "POST", schedule, adminToken)).status, 409);
     const outcome = { outcome: "PASSED", score: 75, note: "Fixture result" };
     assert.equal((await call(`/screening/${application.id}/result`, "PATCH", outcome, adminToken)).status, 409);
     let screeningReference;
@@ -105,6 +105,12 @@ test("applicant purchase, closure and admission approval enforce the full accoun
     assert.equal((await screeningGateway.start(applicant.id, "SCREENING_FEE")).reference, screeningCheckout.reference);
     assert.equal(await prisma.payment.count({ where: { applicationId: application.id, type: "SCREENING_FEE", status: "PENDING" } }), 1);
     assert.equal((await screeningGateway.verify(screeningCheckout.reference, applicant.id)).status, "VERIFIED");
+    assert.equal((await call("/screening/schedule", "POST", schedule, adminToken)).status, 200);
+    const repeatSchedule = await call("/screening/schedule", "POST", schedule, adminToken);
+    assert.equal((await repeatSchedule.json()).data.scheduled, 0);
+    assert.equal((await prisma.application.findUnique({ where: { id: application.id } })).screeningFeeAmount.toString(), "2000");
+    assert.equal((await call(`/screening/${application.id}/result`, "PATCH", outcome, adminToken)).status, 409);
+
     await prisma.application.update({ where: { id: application.id }, data: { screeningAt: new Date(Date.now() - 60000) } });
     assert.equal((await call(`/screening/${application.id}/result`, "PATCH", outcome, adminToken)).status, 200);
     assert.equal((await call(`/screening/${application.id}/result`, "PATCH", outcome, adminToken)).status, 200);

@@ -38,6 +38,7 @@ import ChangePassword from "./components/ChangePassword.jsx";
 import { RecoveryScreen } from "./components/AppErrorBoundary.jsx";
 import { canonicalPortalHref, portalPath, portalScope } from "./api/portalLinks.js";
 
+const DepartmentStudents = lazy(() => import("./components/DepartmentStudents.jsx"));
 const TeachingWorkspace = lazy(() => import("./components/TeachingWorkspace.jsx"));
 const StudentAttendance = lazy(() => import("./pages/student/StudentAttendance.jsx"));
 const StudentLayout = lazy(() => import("./components/StudentLayout.jsx"));
@@ -135,6 +136,7 @@ export default function App() {
           <Route path="students" element={<StaffStudents />} />
           <Route path="academic" element={<AcademicWorkspace />} />
           <Route path="teaching" element={<TeachingWorkspace />} />
+          <Route path="department-students" element={<DepartmentStudents />} />
           <Route path="profile" element={<StaffProfile />} />
           <Route path="settings" element={<StaffSettings />} />
           <Route path="security" element={<Navigate to={portalPath("/staff/settings")} replace />} />
@@ -165,6 +167,7 @@ export default function App() {
         <Route path="students/:id" element={<AdminStudentRecord />} />
         <Route path="academic" element={<AdminAcademic />} />
         <Route path="teaching" element={<TeachingWorkspace />} />
+          <Route path="department-students" element={<DepartmentStudents />} />
         <Route path="announcements" element={<AdminAnnouncements />} />
         <Route path="security" element={<Navigate to={`${portalPath("/admin/settings")}?tab=security`} replace />} />
       </Route>

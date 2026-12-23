@@ -62,7 +62,8 @@ test("admin creates staff, assigns roles and scopes adviser/student access with 
     level = await prisma.academicLevel.create({ data: { code: marker, name: "Fixture level" } });
     const owner = await student("one");
     await prisma.user.update({ where: { id: owner.user.id }, data: { mustChangePassword: true } });
-    assert.equal((await call("/student/me", "GET", null, signed(owner.user))).status, 403);
+    assert.equal((await call("/student/me", "GET", null, signed(owner.user))).status, 200);
+    assert.equal((await (await call("/auth/me", "GET", null, signed(owner.user))).json()).data.user.mustChangePassword, false);
     await prisma.user.update({ where: { id: owner.user.id }, data: { mustChangePassword: false } });
     const second = await student("two");
     assert.equal((await call("/staff-assignments", "POST", { staffId: staff.id, enrolmentId: owner.enrolment.id }, token)).status, 403);

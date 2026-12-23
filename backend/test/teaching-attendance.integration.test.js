@@ -14,7 +14,8 @@ test("assigned teaching staff record an exact class roster; other staff and stud
   let department, programme, session, level, course;
   const server = app.listen(0, "127.0.0.1");
   await new Promise((resolve) => server.once("listening", resolve));
-  const base = "http://127.0.0.1:" + server.address().port + "/api/teaching";
+  const apiBase = "http://127.0.0.1:" + server.address().port + "/api";
+  const base = apiBase + "/teaching";
   const call = (path, user, method = "GET", data) => fetch(base + path, { method, headers: { Authorization: "Bearer " + jwt.sign({ sub: user.id, version: user.sessionVersion }, env.jwtSecret), "Content-Type": "application/json" }, ...(data ? { body: JSON.stringify(data) } : {}) });
   const success = async (response) => { const data = await response.json(); assert.equal(response.status, 200, JSON.stringify(data)); return data.data; };
   async function createUser(role, name) {
@@ -65,6 +66,25 @@ test("assigned teaching staff record an exact class roster; other staff and stud
     assert.equal((await call(path + "/register", lecturer)).status, 404);
     assert.equal((await success(await call("/student/attendance", student))).length, 1);
     assert.equal((await prisma.attendanceMark.count({ where: { session: { courseId: course.id } } })), 1);
+    const directory = (path, user) => fetch(apiBase + "/department-students" + path, { headers: { Authorization: "Bearer " + jwt.sign({ sub: user.id, version: user.sessionVersion }, env.jwtSecret) } });
+    const available = await success(await directory("/options", hod));
+    assert.deepEqual(available.map(({id}) => id), [department.id]);
+    assert.deepEqual(await success(await directory("/options", stranger)), []);
+    assert.equal((await directory("?departmentId=" + department.id, stranger)).status, 403);
+    assert.equal((await directory("/" + enrolments[0], lecturer)).status, 404);
+    assert.equal((await directory("/" + enrolments[0], student)).status, 403);
+    const records = await success(await directory("?departmentId=" + department.id + "&search=student", hod));
+    assert.equal(records.total, 1);
+    const academicRecord = await success(await directory("/" + enrolments[0], hod));
+    assert.equal(academicRecord.student.user.name, student.name);
+    assert.equal(academicRecord.student.user.email, undefined);
+    assert.equal(academicRecord.student.application.documents, undefined);
+    assert.equal(academicRecord.student.application.payments, undefined);
+    assert.equal(academicRecord.courseRegistrations[0].items[0].attendance.PRESENT, 1);
+    assert.equal(academicRecord.courseRegistrations[0].items[0].attendanceMarks, undefined);
+    await prisma.academicAppointment.updateMany({ where: { staffId: hod.id, departmentId: department.id }, data: { isActive: false, endedAt: new Date() } });
+    assert.equal((await directory("/" + enrolments[0], hod)).status, 404);
+
   } finally {
     if (course) {
       await prisma.attendanceMark.deleteMany({ where: { session: { courseId: course.id } } });

@@ -10,6 +10,7 @@ const items = [
   ["Students", "/admin/students", Users, "students.read"],
   ["Academic setup", "/admin/academic", LayoutDashboard, "academic.manage"],
   ["Teaching & attendance", "/admin/teaching", ClipboardCheck, "academic.manage"],
+  ["Department students", "/admin/department-students", Users, "academic.manage"],
   ["Announcements", "/admin/announcements", MessageSquare, "announcements.manage"],
   ["News", "/admin/news", Newspaper],
   ["Events", "/admin/events", LayoutDashboard],
