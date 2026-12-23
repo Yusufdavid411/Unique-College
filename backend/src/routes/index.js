@@ -1,6 +1,7 @@
 import { Router } from "express";
 import academicWorkRoutes from "./academicWorkRoutes.js";
 import academicFlowRoutes from "./academicFlowRoutes.js";
+import teachingRoutes from "./teachingRoutes.js";
 import cbtRoutes from "./cbtRoutes.js";
 import staffRoutes from "./staffRoutes.js";
 import staffAssignmentRoutes from "./staffAssignmentRoutes.js";
@@ -67,6 +68,7 @@ router.use("/student", studentPortalRoutes);
 router.use("/academic", academicRoutes);
 router.use("/academic-work", academicWorkRoutes);
 router.use("/academic-flow", academicFlowRoutes);
+router.use("/teaching", teachingRoutes);
 router.use("/cbt", cbtRoutes);
 router.use("/announcements", announcementRoutes);
 router.use("/records", recordRoutes);

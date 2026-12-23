@@ -12,6 +12,7 @@ test("portal screens avoid repeated test banners while preserving unavailable pa
   assert.match(payment, /!paymentGateway\.ready/);
   assert.match(payment, /temporarily unavailable for this account/);
   const records = await readFile(new URL("../src/services/applicationPdf.js", import.meta.url), "utf8");
-  assert.match(records, /TEST PAYMENT - NO REAL MONEY - NOT VALID FOR ADMISSION/);
+  assert.match(records, /DEMO PAYMENT - NO REAL MONEY COLLECTED/);
   assert.match(records, /if \(payment\.isTest\)/);
+  assert.match(records, /Simulated payment verified with Flutterwave\. No money received\./);
 });

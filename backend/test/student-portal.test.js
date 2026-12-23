@@ -40,7 +40,9 @@ test("student profile copies contact values without creating a duplicate identit
 test("student UI uses one-time transfers and progressive disclosure without fake academic figures", async () => {
   const root = new URL("../../frontend/src/", import.meta.url);
   const transfer = await readFile(new URL("components/StudentTransfer.jsx", root), "utf8");
-  assert.match(transfer, /withCredentials: true/);
+  const auth = await readFile(new URL("context/AuthContext.jsx", root), "utf8");
+  assert.match(transfer, /completeStudentHandoff\(code\)/);
+  assert.match(auth, /api\.post\("\/auth\/student\/handoff\/redeem", \{ code \}, \{ withCredentials: true \}\)/);
   assert.match(transfer, /window\.history\.replaceState/);
   assert.doesNotMatch(transfer, /\?token=|#token=|\.token\}/);
   const pages = await readFile(new URL("pages/student/StudentPages.jsx", root), "utf8");

@@ -100,6 +100,7 @@ model User {
   staffAssignments StaffStudentAssignment[]
   roleAssignments UserRoleAssignment[]
   academicAppointments AcademicAppointment[]
+  teachingAssignments TeachingAssignment[]
 
   @@map("users")
 }
@@ -488,6 +489,8 @@ model AcademicCourse {
   registrationItems CourseRegistrationItem[]
   resultBatch CourseResultBatch?
   cbtExams CbtExam[]
+  teachingAssignments TeachingAssignment[]
+  attendanceSessions AttendanceSession[]
   @@unique([programmeId, sessionId, levelId, semester, code])
   @@index([departmentId, sessionId])
   @@map("academic_courses")
@@ -562,6 +565,7 @@ model CourseRegistrationItem {
   course AcademicCourse @relation(fields: [courseId], references: [id], onDelete: Restrict)
   results CourseResultEntry[]
   cbtAttempts CbtAttempt[]
+  attendanceMarks AttendanceMark[]
   @@unique([registrationId, courseId])
   @@map("course_registration_items")
 }
@@ -691,4 +695,45 @@ model AdmissionLetter {
   application Application @relation(fields: [applicationId], references: [id], onDelete: Restrict)
   @@unique([applicationId, version])
   @@map("admission_letters")
+}
+
+
+model TeachingAssignment {
+  id String @id @default(uuid())
+  courseId String
+  staffId String
+  assignedBy String
+  assignedAt DateTime @default(now())
+  endedAt DateTime?
+  isActive Boolean @default(true)
+  course AcademicCourse @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  staff User @relation(fields: [staffId], references: [id], onDelete: Restrict)
+  @@unique([courseId, staffId])
+  @@index([staffId, isActive])
+  @@map("teaching_assignments")
+}
+
+model AttendanceSession {
+  id String @id @default(uuid())
+  courseId String
+  heldAt DateTime
+  topic String
+  recordedBy String
+  createdAt DateTime @default(now())
+  course AcademicCourse @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  marks AttendanceMark[]
+  @@unique([courseId, heldAt])
+  @@map("attendance_sessions")
+}
+
+model AttendanceMark {
+  id String @id @default(uuid())
+  sessionId String
+  registrationItemId String
+  status String
+  session AttendanceSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  registrationItem CourseRegistrationItem @relation(fields: [registrationItemId], references: [id], onDelete: Restrict)
+  @@unique([sessionId, registrationItemId])
+  @@index([registrationItemId])
+  @@map("attendance_marks")
 }

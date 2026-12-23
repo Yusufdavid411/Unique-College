@@ -94,3 +94,6 @@ exam dates/questions before publishing a CBT.
 School-fee invoicing, attendance, GPA/CGPA, transcript/graduation requests,
 teaching timetables, hostel and formal published-result amendments remain outside
 this release. No placeholder links or invented payments are used for them.
+
+## Teaching and attendance (feature-branch candidate, December 23)
+The new teaching module uses the existing course and approved course-registration records. Admin and scoped HOD assign active staff to their published courses; assignment revocation immediately removes lecturer access while preserving class history. Class attendance is explicit, validated and audited. Students view only their own marks. No grade penalty, attendance threshold, timetable or formal correction process is assumed. Migration 202612230021_teaching_attendance must be reviewed/applied to the production database and API before the candidate is released; it has passed isolated PostgreSQL testing only.

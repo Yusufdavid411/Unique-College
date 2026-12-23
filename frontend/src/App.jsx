@@ -38,6 +38,8 @@ import ChangePassword from "./components/ChangePassword.jsx";
 import { RecoveryScreen } from "./components/AppErrorBoundary.jsx";
 import { canonicalPortalHref, portalPath, portalScope } from "./api/portalLinks.js";
 
+const TeachingWorkspace = lazy(() => import("./components/TeachingWorkspace.jsx"));
+const StudentAttendance = lazy(() => import("./pages/student/StudentAttendance.jsx"));
 const StudentLayout = lazy(() => import("./components/StudentLayout.jsx"));
 const StaffLogin = lazy(() => import("./pages/staff/StaffLogin.jsx"));
 const StaffLayout = lazy(() => import("./pages/staff/StaffPortal.jsx"));
@@ -116,6 +118,7 @@ export default function App() {
           <Route path="profile" element={<StudentProfile />} />
           <Route path="academic" element={<StudentAcademic />} />
           <Route path="courses" element={<StudentCourses />} />
+          <Route path="attendance" element={<StudentAttendance />} />
           <Route path="results" element={<StudentResults />} />
           <Route path="cbt" element={<StudentCbt />} />
           <Route path="records" element={<StudentRecords />} />
@@ -131,6 +134,7 @@ export default function App() {
           <Route index element={<StaffDashboard />} />
           <Route path="students" element={<StaffStudents />} />
           <Route path="academic" element={<AcademicWorkspace />} />
+          <Route path="teaching" element={<TeachingWorkspace />} />
           <Route path="profile" element={<StaffProfile />} />
           <Route path="settings" element={<StaffSettings />} />
           <Route path="security" element={<Navigate to={portalPath("/staff/settings")} replace />} />
@@ -160,6 +164,7 @@ export default function App() {
         <Route path="students" element={<AdminStudents />} />
         <Route path="students/:id" element={<AdminStudentRecord />} />
         <Route path="academic" element={<AdminAcademic />} />
+        <Route path="teaching" element={<TeachingWorkspace />} />
         <Route path="announcements" element={<AdminAnnouncements />} />
         <Route path="security" element={<Navigate to={`${portalPath("/admin/settings")}?tab=security`} replace />} />
       </Route>

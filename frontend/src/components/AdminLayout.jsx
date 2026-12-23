@@ -1,5 +1,5 @@
 import { Outlet } from "react-router-dom";
-import { Images, LayoutDashboard, MessageSquare, Newspaper, Settings, Users } from "lucide-react";
+import { ClipboardCheck, Images, LayoutDashboard, MessageSquare, Newspaper, Settings, Users } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
 import PortalShell from "./PortalShell.jsx";
 
@@ -9,6 +9,7 @@ const items = [
   ["Screening & exams", "/admin/screening", LayoutDashboard, "applications.review"],
   ["Students", "/admin/students", Users, "students.read"],
   ["Academic setup", "/admin/academic", LayoutDashboard, "academic.manage"],
+  ["Teaching & attendance", "/admin/teaching", ClipboardCheck, "academic.manage"],
   ["Announcements", "/admin/announcements", MessageSquare, "announcements.manage"],
   ["News", "/admin/news", Newspaper],
   ["Events", "/admin/events", LayoutDashboard],

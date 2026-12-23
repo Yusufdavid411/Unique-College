@@ -14,9 +14,10 @@ const configuration = { RESEND_API_KEY: "test-not-a-real-key", RESEND_FROM_EMAIL
 
 test("status emails direct applicants to the canonical portal without exposing records", () => {
   const returned = statusEmailContent({ toStatus: "RETURNED", note: "Sensitive note" });
-  assert.match(returned.text, /correct your form or documents/);
+  assert.match(returned.text, /Review your saved form and any flagged documents/);
   assert.match(returned.text, /https:\/\/apply.uniquecollegekwali.com\//);
   assert.ok(!returned.text.includes("Sensitive note"));
+  assert.match(returned.text, /required corrections, then submit again from Documents/);
   assert.match(statusEmailContent({ toStatus: "SUBMITTED" }).text, /under review/);
   assert.match(statusEmailContent({ toStatus: "ACCEPTED" }).text, /download your application/);
 });
