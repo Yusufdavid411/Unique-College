@@ -507,3 +507,5 @@ Existing transactional notifications are distinct from mailbox hosting. Parent
 portal implementation remains explicitly on hold. This planning revision made
 only documentation changes; no database, provider, code, build or deployment
 actions were required.
+
+Staff workspace capability response now derives active HOD/exam appointments, teaching assignments and adviser permission from live database reads. Isolated integration tests confirmed capability appearance and immediate revocation; the responsive navigation will consume these capabilities alongside the integrated module permissions.

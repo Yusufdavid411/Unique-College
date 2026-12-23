@@ -47,6 +47,12 @@ test("assigned teaching staff record an exact class roster; other staff and stud
     const assignment = await success(await call(path + "/assignments", hod, "POST", { staffId: lecturer.id }));
     assert.equal((await call(path + "/assignments", hod, "POST", { staffId: lecturer.id })).status, 409);
     assert.equal((await success(await call("/workspace", lecturer))).courses.length, 1);
+    const staffMe = (user) => fetch(apiBase + "/staff/me", { headers: { Authorization: "Bearer " + jwt.sign({ sub: user.id, version: user.sessionVersion }, env.jwtSecret) } });
+    assert.equal((await success(await staffMe(hod))).capabilities.departmentStudents, true);
+    assert.equal((await success(await staffMe(lecturer))).capabilities.teaching, true);
+    assert.equal((await success(await staffMe(lecturer))).capabilities.departmentStudents, false);
+    assert.equal((await success(await staffMe(stranger))).capabilities.teaching, false);
+
     assert.deepEqual((await success(await call("/workspace", stranger))).courses, []);
     const register = await success(await call(path + "/register", lecturer));
     assert.equal(register.students.length, 1);
@@ -84,6 +90,8 @@ test("assigned teaching staff record an exact class roster; other staff and stud
     assert.equal(academicRecord.courseRegistrations[0].items[0].attendanceMarks, undefined);
     await prisma.academicAppointment.updateMany({ where: { staffId: hod.id, departmentId: department.id }, data: { isActive: false, endedAt: new Date() } });
     assert.equal((await directory("/" + enrolments[0], hod)).status, 404);
+    assert.equal((await success(await staffMe(hod))).capabilities.departmentStudents, false);
+    assert.equal((await success(await staffMe(lecturer))).capabilities.teaching, false);
 
   } finally {
     if (course) {
