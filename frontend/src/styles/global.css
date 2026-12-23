@@ -5088,3 +5088,26 @@ th {
   .timetable-workspace .timetable-meeting { flex-direction: column; align-items: stretch; }
   .timetable-workspace .timetable-meeting > div:first-child { flex-basis: auto; }
 }
+
+/* Hostel and academic reports keep the existing portal design and stack long
+   record/action rows cleanly on small phones. */
+.hostel-page .portal-action-row, .academic-report-page .portal-action-row {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-block: 16px;
+}
+.hostel-page .settings-panel, .hostel-page .form-panel, .academic-report-page .form-panel {
+  min-width: 0; max-width: 100%;
+}
+.hostel-page .settings-panel summary, .academic-report-page .admin-list-item > div,
+.hostel-page .admin-list-item > div { min-width: 0; overflow-wrap: anywhere; }
+.hostel-page .student-field-grid select, .academic-report-page .student-field-grid select {
+  min-width: 0; max-width: 100%;
+}
+.hostel-page .settings-panel button { margin-block: 8px; }
+@media (max-width: 560px) {
+  .hostel-page .admin-list-item, .academic-report-page .admin-list-item {
+    flex-direction: column; align-items: stretch;
+  }
+  .hostel-page .admin-list-item button, .hostel-page .portal-action-row button, .academic-report-page .portal-action-row button {
+    min-height: 44px; white-space: normal; max-width: 100%;
+  }
+}

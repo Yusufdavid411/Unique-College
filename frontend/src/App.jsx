@@ -47,6 +47,9 @@ const StudentTranscriptRecords = lazy(() => import("./pages/student/StudentTrans
 const CompletionWorkspace = lazy(() => import("./components/CompletionWorkspace.jsx"));
 const TeachingWorkspace = lazy(() => import("./components/TeachingWorkspace.jsx"));
 const TimetableWorkspace = lazy(() => import("./components/TimetableWorkspace.jsx"));
+const InstitutionalReports = lazy(() => import("./components/InstitutionalReports.jsx"));
+const AdminHostels = lazy(() => import("./pages/admin/AdminHostels.jsx"));
+const StudentHostel = lazy(() => import("./pages/student/StudentHostel.jsx"));
 const StudentAttendance = lazy(() => import("./pages/student/StudentAttendance.jsx"));
 const StudentLayout = lazy(() => import("./components/StudentLayout.jsx"));
 const StaffLogin = lazy(() => import("./pages/staff/StaffLogin.jsx"));
@@ -129,6 +132,7 @@ export default function App() {
           <Route path="attendance" element={<StudentAttendance />} />
           <Route path="timetable" element={<TimetableWorkspace />} />
           <Route path="fees" element={<StudentFees />} />
+          <Route path="hostel" element={<StudentHostel />} />
           <Route path="results" element={<StudentResults />} />
           <Route path="transcripts" element={<StudentTranscriptRecords />} />
           <Route path="cbt" element={<StudentCbt />} />
@@ -150,6 +154,7 @@ export default function App() {
           <Route path="department-students" element={<DepartmentStudents />} />
           <Route path="timetable" element={<TimetableWorkspace />} />
           <Route path="fees" element={<SchoolFeeWorkspace />} />
+          <Route path="reporting" element={<InstitutionalReports />} />
           <Route path="profile" element={<StaffProfile />} />
           <Route path="applications" element={<StaffPermissionRoute permissions={["applications.read"]}><AdminApplications /></StaffPermissionRoute>} />
           <Route path="screening" element={<StaffPermissionRoute permissions={["applications.read", "applications.review"]}><AdminScreening /></StaffPermissionRoute>} />
@@ -189,6 +194,8 @@ export default function App() {
           <Route path="department-students" element={<DepartmentStudents />} />
           <Route path="timetable" element={<TimetableWorkspace />} />
           <Route path="fees" element={<SchoolFeeWorkspace />} />
+        <Route path="hostels" element={<AdminHostels />} />
+        <Route path="reporting" element={<InstitutionalReports />} />
         <Route path="announcements" element={<AdminAnnouncements />} />
         <Route path="security" element={<Navigate to={`${portalPath("/admin/settings")}?tab=security`} replace />} />
       </Route>

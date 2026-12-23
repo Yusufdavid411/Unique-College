@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, Outlet } from "react-router-dom";
-import { CalendarDays, Wallet, BookOpen, ClipboardCheck, LayoutDashboard, Users, Settings, UserRound } from "lucide-react";
+import { CalendarDays, ChartNoAxesCombined, Wallet, BookOpen, ClipboardCheck, LayoutDashboard, Users, Settings, UserRound } from "lucide-react";
 import ChangePassword from "../../components/ChangePassword.jsx";
 import PortalShell from "../../components/PortalShell.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
@@ -9,7 +9,7 @@ import { portalPath } from "../../api/portalLinks.js";
 
 export default function StaffLayout() {
   const { user } = useAuth();
-  const links = [["Dashboard", "/staff", LayoutDashboard], ["Academic workspace", "/staff/academic", BookOpen], ["Programme completion", "/staff/completion", ClipboardCheck], ["Teaching & attendance", "/staff/teaching", ClipboardCheck], ["Timetable", "/staff/timetable", CalendarDays], ["Department students", "/staff/department-students", Users], ...(user.permissions.includes("advisees.read") ? [["My students", "/staff/students", Users]] : []), ...(user.permissions.includes("school_fees.read") ? [["School fees", "/staff/fees", Wallet]] : []), ["Profile & access", "/staff/profile", UserRound], ["Settings", "/staff/settings", Settings]];
+  const links = [["Dashboard", "/staff", LayoutDashboard], ["Academic workspace", "/staff/academic", BookOpen], ["Programme completion", "/staff/completion", ClipboardCheck], ["Teaching & attendance", "/staff/teaching", ClipboardCheck], ["Timetable", "/staff/timetable", CalendarDays], ["Department students", "/staff/department-students", Users], ...(user.permissions.includes("advisees.read") ? [["My students", "/staff/students", Users]] : []), ...(user.permissions.includes("school_fees.read") ? [["School fees", "/staff/fees", Wallet]] : []), ["Academic reports", "/staff/reporting", ChartNoAxesCombined], ["Profile & access", "/staff/profile", UserRound], ["Settings", "/staff/settings", Settings]];
   return <PortalShell title="Staff portal" accountScope="staff" links={links}><Outlet /></PortalShell>;
 }
 

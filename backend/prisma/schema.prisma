@@ -523,7 +523,9 @@ model StudentEnrolment {
   staffAssignments StaffStudentAssignment[]
   courseRegistrations CourseRegistration[]
   schoolFeeInvoices SchoolFeeInvoice[]
+  hostelAllocations HostelAllocation[]
   @@unique([studentId, sessionId])
+  @@unique([id, studentId])
   @@index([programmeId])
   @@index([sessionId])
   @@index([levelId])
@@ -922,4 +924,53 @@ model AcademicCompletionRecord {
   @@unique([studentId, programmeId])
   @@index([status, updatedAt])
   @@map("academic_completion_records")
+}
+
+model Hostel {
+  id String @id @default(uuid())
+  code String @unique
+  name String
+  location String?
+  isActive Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  rooms HostelRoom[]
+  @@map("hostels")
+}
+
+model HostelRoom {
+  id String @id @default(uuid())
+  hostelId String
+  code String
+  capacity Int
+  isActive Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  hostel Hostel @relation(fields: [hostelId], references: [id], onDelete: Restrict)
+  allocations HostelAllocation[]
+  @@unique([hostelId, code])
+  @@index([hostelId, isActive])
+  @@map("hostel_rooms")
+}
+
+model HostelAllocation {
+  id String @id @default(uuid())
+  roomId String
+  enrolmentId String
+  studentId String
+  // The composite foreign key prevents any allocation/enrolment ownership mismatch.
+  // The companion SQL migration adds a partial unique index for one active
+  // allocation per student, across rooms and academic sessions.
+  assignedBy String
+  assignedAt DateTime @default(now())
+  endedBy String?
+  endedAt DateTime?
+  hostelName String
+  roomCode String
+  room HostelRoom @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  enrolment StudentEnrolment @relation(fields: [enrolmentId, studentId], references: [id, studentId], onDelete: Restrict)
+  @@index([roomId, endedAt])
+  @@index([studentId, endedAt])
+  @@index([enrolmentId])
+  @@map("hostel_allocations")
 }
