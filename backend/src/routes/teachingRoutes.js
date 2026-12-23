@@ -62,8 +62,15 @@ router.delete("/courses/:id/assignments/:assignmentId", staff, asyncHandler(asyn
     await courseFor(db, req.user, courseId, true);
     const assignment = await db.teachingAssignment.findFirst({ where: { id: assignmentId, courseId, isActive: true } });
     if (!assignment) throw fail("Active teaching assignment not found.", 404);
-    return db.teachingAssignment.update({ where: { id: assignment.id }, data: { isActive: false, endedAt: new Date() } });
-  }, txOptions), "Assignment ended; attendance history is retained.");
+    const endedAt = new Date();
+    // Cancel future meetings atomically so reassignment cannot revive stale class slots.
+    const meetings = await db.timetableMeeting.findMany({ where: { assignmentId: assignment.id, startsAt: { gt: endedAt }, cancelledAt: null }, select: { id: true } });
+    if (meetings.length) {
+      await db.timetableMeeting.updateMany({ where: { id: { in: meetings.map(({ id }) => id) } }, data: { cancelledAt: endedAt, cancelledBy: req.user.id, cancelReason: "Teaching assignment ended.", updatedBy: req.user.id } });
+      await db.auditLog.createMany({ data: meetings.map(({ id }) => ({ actorId: req.user.id, action: "timetable.cancelled_assignment_ended", targetType: "timetable_meeting", targetId: id })) });
+    }
+    return db.teachingAssignment.update({ where: { id: assignment.id }, data: { isActive: false, endedAt } });
+  }, txOptions), "Assignment ended; attendance history is retained and future scheduled classes are cancelled.");
 }));
 router.get("/courses/:id/register", staff, asyncHandler(async (req, res) => {
   const course = await courseFor(prisma, req.user, uuid.parse(req.params.id));

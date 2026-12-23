@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, Outlet } from "react-router-dom";
-import { BookOpen, ClipboardCheck, LayoutDashboard, Users, Settings, UserRound } from "lucide-react";
+import { CalendarDays, BookOpen, ClipboardCheck, LayoutDashboard, Users, Settings, UserRound } from "lucide-react";
 import ChangePassword from "../../components/ChangePassword.jsx";
 import PortalShell from "../../components/PortalShell.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
@@ -9,7 +9,7 @@ import { portalPath } from "../../api/portalLinks.js";
 
 export default function StaffLayout() {
   const { user } = useAuth();
-  const links = [["Dashboard", "/staff", LayoutDashboard], ["Academic workspace", "/staff/academic", BookOpen], ["Teaching & attendance", "/staff/teaching", ClipboardCheck], ["Department students", "/staff/department-students", Users], ...(user.permissions.includes("advisees.read") ? [["My students", "/staff/students", Users]] : []), ["Profile & access", "/staff/profile", UserRound], ["Settings", "/staff/settings", Settings]];
+  const links = [["Dashboard", "/staff", LayoutDashboard], ["Academic workspace", "/staff/academic", BookOpen], ["Teaching & attendance", "/staff/teaching", ClipboardCheck], ["Timetable", "/staff/timetable", CalendarDays], ["Department students", "/staff/department-students", Users], ...(user.permissions.includes("advisees.read") ? [["My students", "/staff/students", Users]] : []), ["Profile & access", "/staff/profile", UserRound], ["Settings", "/staff/settings", Settings]];
   return <PortalShell title="Staff portal" accountScope="staff" links={links}><Outlet /></PortalShell>;
 }
 
@@ -19,7 +19,7 @@ export function StaffDashboard() {
   const [failed, setFailed] = useState(false);
   const [revision, setRevision] = useState(0);
   useEffect(() => { const controller = new AbortController(); setFailed(false); api.get("/staff/me", { signal: controller.signal }).then((response) => setRecord(response.data.data)).catch((error) => { if (error.code !== "ERR_CANCELED") setFailed(true); }); return () => controller.abort(); }, [revision]);
-  return <><header className="admin-header"><span className="eyebrow">Staff workspace</span><h1>Welcome, {user.name}</h1><p>{user.assignedRoles?.join(" · ") || "Your administrator has not assigned a role yet."}</p></header><section className="student-card"><h2>Your responsibilities</h2>{!record ? <p role="status">{failed ? "Your workspace could not be loaded." : "Loading your workspace…"}</p> : user.permissions.includes("advisees.read") ? <><p><strong>{record.studentCount}</strong> active student-session {record.studentCount === 1 ? "assignment" : "assignments"}</p><Link className="button primary" to={portalPath("/staff/students")}>View my students</Link><p>Only students assigned to you by the school are available here.</p></> : <p>Your account is active. Your administrator controls your roles and access. No adviser records have been shared with you. Check Teaching & attendance for assigned courses.</p>}{failed && <button className="button" onClick={() => setRevision((value) => value + 1)}>Try again</button>}</section><details className="student-card"><summary>What comes next?</summary><p>Open Teaching & attendance for assigned courses and class registers. Teaching assignments are separate from adviser assignments; timetables remain a later module.</p></details></>;
+  return <><header className="admin-header"><span className="eyebrow">Staff workspace</span><h1>Welcome, {user.name}</h1><p>{user.assignedRoles?.join(" · ") || "Your administrator has not assigned a role yet."}</p></header><section className="student-card"><h2>Your responsibilities</h2>{!record ? <p role="status">{failed ? "Your workspace could not be loaded." : "Loading your workspace…"}</p> : user.permissions.includes("advisees.read") ? <><p><strong>{record.studentCount}</strong> active student-session {record.studentCount === 1 ? "assignment" : "assignments"}</p><Link className="button primary" to={portalPath("/staff/students")}>View my students</Link><p>Only students assigned to you by the school are available here.</p></> : <p>Your account is active. Your administrator controls your roles and access. No adviser records have been shared with you. Check Teaching & attendance for assigned courses.</p>}{failed && <button className="button" onClick={() => setRevision((value) => value + 1)}>Try again</button>}</section><details className="student-card"><summary>What comes next?</summary><p>Open Teaching & attendance for assigned courses and class registers. Teaching assignments are separate from adviser assignments; open Timetable to view scheduled classes.</p></details></>;
 }
 
 export function StaffSettings() {

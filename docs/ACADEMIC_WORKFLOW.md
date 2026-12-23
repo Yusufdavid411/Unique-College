@@ -97,3 +97,9 @@ this release. No placeholder links or invented payments are used for them.
 
 ## Teaching and attendance (feature-branch candidate, December 23)
 The new teaching module uses the existing course and approved course-registration records. Admin and scoped HOD assign active staff to their published courses; assignment revocation immediately removes lecturer access while preserving class history. Class attendance is explicit, validated and audited. Students view only their own marks. No grade penalty, attendance threshold, timetable or formal correction process is assumed. Migration 202612230021_teaching_attendance must be reviewed/applied to the production database and API before the candidate is released; it has passed isolated PostgreSQL testing only.
+
+## Teaching timetable (development candidate, December 24)
+See [Teaching timetable](TEACHING_TIMETABLE.md) for scoped scheduling, dated
+class meetings, collision detection, student/staff visibility, edit/cancellation
+and deployment boundaries. This extends the teaching assignment/attendance
+candidate without changing the current exam, result or admission workflows.

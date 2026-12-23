@@ -509,3 +509,23 @@ only documentation changes; no database, provider, code, build or deployment
 actions were required.
 
 Staff workspace capability response now derives active HOD/exam appointments, teaching assignments and adviser permission from live database reads. Isolated integration tests confirmed capability appearance and immediate revocation; the responsive navigation will consume these capabilities alongside the integrated module permissions.
+### Teaching timetable candidate (December 24)
+Implemented the [teaching timetable](docs/TEACHING_TIMETABLE.md) for dated,
+Nigeria-time classes. Admin and appointed HOD schedule/reschedule/cancel their
+permitted published courses with active lecturer assignments, checking
+course/cohort/lecturer/normalised venue collisions and serializable race
+protection. Other staff read their assigned courses only; own admitted student's
+approved registrations must match the confirmed department/programme/session/
+level/semester. Assignment revocation atomically cancels future meetings so
+restored assignments cannot resurrect stale classes. No invented timetable,
+recurrence, results, admissions or parent changes. Migration
+202612240022_teaching_timetable adds an independent table and must be approved
+before production rollout. Isolated PostgreSQL migration, Prisma validation and
+generation passed; 7/7 focused tests passed (five timetable service tests plus
+the new timetable integration and prior attendance integration); Vite build
+passed with existing chunk-size warning. Offline Chrome mock-fixture entry
+checks at 1440/390/320 pixels passed for the student, staff/HOD and admin
+timetable, manager scheduling form, read-only student, and Nigeria-time
+conversion. These were synthetic local tests, not live or physical-device
+verification. Remaining modules include institutional grading, results,
+school fees, reporting, hostel, archive and approved-only external services.

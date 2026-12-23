@@ -5073,3 +5073,18 @@ th {
   .teaching-workspace .teaching-mark-row { flex-direction: column; align-items: stretch; }
   .teaching-workspace .teaching-mark-row label, .teaching-workspace .teaching-mark-row select { width: 100%; }
 }
+
+/* Timetable records retain the standard card/list presentation and wrap on phones. */
+.timetable-workspace { display: grid; gap: 16px; }
+.timetable-workspace .timetable-range-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.timetable-workspace #timetable-editor { scroll-margin-top: 90px; }
+.timetable-workspace .timetable-meeting { align-items: flex-start; flex-wrap: wrap; }
+.timetable-workspace .timetable-meeting > div:first-child { flex: 1 1 230px; min-width: 0; overflow-wrap: anywhere; }
+.timetable-workspace .timetable-meeting .student-form { flex: 1 1 100%; min-width: 0; }
+.timetable-workspace .timetable-meeting .document-page-actions { flex-wrap: wrap; }
+.timetable-workspace .student-field-grid > label { min-width: 0; }
+.timetable-workspace .student-field-grid input, .timetable-workspace .student-field-grid select { max-width: 100%; }
+@media (max-width: 560px) {
+  .timetable-workspace .timetable-meeting { flex-direction: column; align-items: stretch; }
+  .timetable-workspace .timetable-meeting > div:first-child { flex-basis: auto; }
+}

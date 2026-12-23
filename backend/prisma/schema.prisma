@@ -708,6 +708,7 @@ model TeachingAssignment {
   isActive Boolean @default(true)
   course AcademicCourse @relation(fields: [courseId], references: [id], onDelete: Restrict)
   staff User @relation(fields: [staffId], references: [id], onDelete: Restrict)
+  timetableMeetings TimetableMeeting[]
   @@unique([courseId, staffId])
   @@index([staffId, isActive])
   @@map("teaching_assignments")
@@ -736,4 +737,25 @@ model AttendanceMark {
   @@unique([sessionId, registrationItemId])
   @@index([registrationItemId])
   @@map("attendance_marks")
+}
+
+model TimetableMeeting {
+  id String @id @default(uuid())
+  assignmentId String
+  startsAt DateTime
+  endsAt DateTime
+  venue String
+  venueKey String
+  createdBy String
+  updatedBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  cancelledAt DateTime?
+  cancelledBy String?
+  cancelReason String?
+  assignment TeachingAssignment @relation(fields: [assignmentId], references: [id], onDelete: Restrict)
+  @@index([assignmentId, startsAt])
+  @@index([startsAt, endsAt])
+  @@index([venueKey, startsAt])
+  @@map("timetable_meetings")
 }
