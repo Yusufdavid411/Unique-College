@@ -2,10 +2,14 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, apiErrorMessage } from "../../api/client.js";
 import { portalPath } from "../../api/portalLinks.js";
+import { useAuth } from "../../context/AuthContext.jsx";
 import AdminNotice from "../../components/AdminNotice.jsx";
 import AdminDirectorySearch from "../../components/AdminDirectorySearch.jsx";
 
 export default function AdminStudents() {
+  const { user } = useAuth();
+  const staff = user?.role === "STAFF";
+  const listPath = staff ? "/staff/registry" : "/admin/students";
   const [result, setResult] = useState({ students: [], total: 0 });
   const [query, setQuery] = useState({ page: 1, search: "", sessionId: "", departmentId: "" });
   const [options, setOptions] = useState(null);
@@ -38,7 +42,7 @@ export default function AdminStudents() {
   }, [query, revision]);
 
   return <div className="admin-page">
-    <header className="admin-header"><span className="eyebrow">Student records</span><h1>Students</h1><p>Admitted applicants appear here automatically. Admission decisions stay under Applications.</p><Link className="button secondary" to={portalPath("/admin/applications")}>Review applications</Link></header>
+    <header className="admin-header"><span className="eyebrow">Student records</span><h1>Students</h1><p>Admitted applicants appear here automatically. Admission decisions stay under Applications.</p>{(!staff || user.permissions.includes("applications.read")) && <Link className="button secondary" to={portalPath(staff ? "/staff/applications" : "/admin/applications")}>Review applications</Link>}</header>
     <div className="form-panel settings-field-grid">
       <label>Academic session<select value={query.sessionId} disabled={!options} onChange={(event) => setQuery({ page: 1, search, sessionId: event.target.value, departmentId: "" })}><option value="">Choose a session</option>{options?.sessions.map((session) => <option key={session.id} value={session.id}>{session.name}</option>)}<option value="unassigned">Not yet assigned to a session</option></select></label>
       <label>Department<select value={query.departmentId} disabled={!options || !query.sessionId || query.sessionId === "unassigned"} onChange={(event) => setQuery({ ...query, page: 1, departmentId: event.target.value })}><option value="">All departments</option>{options?.departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}</select></label>
@@ -50,7 +54,7 @@ export default function AdminStudents() {
       <div className="admin-table-card"><div className="admin-table-wrap"><table className="review-queue" aria-label="Admitted students" aria-busy={loading}>
         <thead><tr><th>Student</th><th>Student number</th><th>Programme</th><th>Account</th><th>Admitted</th></tr></thead>
         <tbody>{loading ? <tr><td colSpan={5}>Loading students…</td></tr> : result.students.length ? result.students.map((student) => <tr key={student.id}>
-          <td data-label="Student"><Link to={portalPath(`/admin/students/${student.id}`)}><strong>{student.fullName}</strong></Link><small>{student.email}</small><small>{student.applicationNumber}</small></td>
+          <td data-label="Student"><Link to={portalPath(`${listPath}/${student.id}`)}><strong>{student.fullName}</strong></Link><small>{student.email}</small><small>{student.applicationNumber}</small></td>
           <td data-label="Student number">{student.studentNumber || "Not assigned"}</td>
           <td data-label="Programme">{student.courseOfInterest || "Not assigned"}</td>
           <td data-label="Account"><strong>{student.applicant.portalUsername || "Not assigned"}</strong><small>{student.applicant.isActive ? "Active" : "Inactive"}</small></td>

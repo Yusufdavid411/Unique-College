@@ -251,7 +251,8 @@ export default function AdminApplications() {
   const canAdmit = user?.role === "ADMIN" || user?.permissions?.includes("applications.admit");
   const allowedStatuses = selectedApplication?.allowedStatuses || [];
   const nextStep = selectedApplication ? applicationNextStep(selectedApplication, allowedStatuses, canAdmit) : null;
-  const screeningLink = selectedApplication && portalPath("/admin/screening") + "?" + new URLSearchParams({ tab: selectedApplication.status === "INTERVIEW_SCHEDULED" ? "invited" : "awaiting", search: selectedApplication.applicationNumber || selectedApplication.fullName });
+  const screeningPath = user?.role === "STAFF" ? "/staff/screening" : "/admin/screening";
+  const screeningLink = selectedApplication && portalPath(screeningPath) + "?" + new URLSearchParams({ tab: selectedApplication.status === "INTERVIEW_SCHEDULED" ? "invited" : "awaiting", search: selectedApplication.applicationNumber || selectedApplication.fullName });
   const canRemind = selectedApplication?.applicant?.isActive && selectedApplication.applicant.role === "APPLICANT" && !selectedApplication.submittedAt && ["DRAFT", "PENDING"].includes(selectedApplication.status) && (user?.role === "ADMIN" || user?.permissions?.includes("applications.review"));
   const notification = selectedApplication?.statusHistory?.find((event) => event.emailStatus !== "NOT_REQUIRED" && event.emailRecipient);
 
@@ -263,7 +264,7 @@ export default function AdminApplications() {
     {canReview && ["waiting", "corrections", "offered"].includes(filter) && <ApplicationBulkNotice key={filter} audience={filter} label={queues[filter]} />}
     {canReview && filter === "submitted" && <ApplicationStageAction applications={visibleApplications} action="SCREENING_APPROVED" label="Accept for screening" refresh={loadApplications} />}
     {canAdmit && filter === "passed" && <ApplicationStageAction applications={visibleApplications} action="ACCEPTED" label="Issue admission offers" refresh={loadApplications} />}
-    {canReview && filter === "screening" && <div className="form-panel"><Link className="button primary" to={portalPath("/admin/screening")}>Schedule screening / record results</Link></div>}
+    {canReview && filter === "screening" && <div className="form-panel"><Link className="button primary" to={portalPath(screeningPath)}>Schedule screening / record results</Link></div>}
     {canReview && canAdmit && filter === "offered" && <ApplicationStageAction applications={visibleApplications} action="ADMITTED" label="Admit students & release letters" refresh={loadApplications} />}
     <div className="admin-table-card"><div className="admin-table-wrap"><table className="review-queue">
       <thead><tr><th>Applicant</th><th>Programme</th><th>Submitted</th><th>Status / review</th></tr></thead>
@@ -280,16 +281,16 @@ export default function AdminApplications() {
           <section className="review-status-card"><span className="eyebrow">Current status</span><h3>{applicationStatusLabel(selectedApplication)}</h3><p>{ready ? `Submitted ${formatDate(selectedApplication.submittedAt)}. Review the form and documents below before updating the status.` : selectedApplication.status === "RETURNED" ? "Waiting for the applicant to correct and resubmit their form." : selectedApplication.paymentConfirmed ? "Payment confirmed. The applicant has not submitted their form for review yet." : "Waiting for successful payment and a submitted application. No form is available for review yet."}</p>
             {canRemind && <div>
               <button className="button primary" type="button" disabled={saving} onClick={sendReminder}><Bell size={18} aria-hidden="true" />Send application reminder</button>
-              <p>Review or change the <Link to={portalPath("/admin/settings") + "#admissions-availability"}>application submission deadline</Link> before sending.</p>
+              {user?.role === "ADMIN" ? <p>Review or change the <Link to={portalPath("/admin/settings") + "#admissions-availability"}>application submission deadline</Link> before sending.</p> : <p>Ask the administrator if the application submission deadline needs changing.</p>}
             </div>}
             {!ready && selectedApplication.reviewNote && <p>{selectedApplication.reviewNote}</p>}
             {nextStep && <section ref={nextAction} tabIndex={-1} className="application-next-action" aria-label="Next action">
               <h4>Next step</h4>
               <p>{nextStep.message}</p>
               {nextStep.status && canReview && <button type="button" className="button primary" disabled={saving} onClick={() => updateApplicationStatus(nextStep.status)}>{nextStep.label}<ArrowRight size={20} aria-hidden="true" /></button>}
-              {nextStep.screening && <Link className="button primary" to={screeningLink}>{selectedApplication.status === "INTERVIEW_SCHEDULED" ? "Open screening record" : "Schedule screening"}</Link>}
+              {nextStep.screening && canReview && <Link className="button primary" to={screeningLink}>{selectedApplication.status === "INTERVIEW_SCHEDULED" ? "Open screening record" : "Schedule screening"}</Link>}
               {nextStep.documents && <button type="button" className="button primary" onClick={() => { if (documentsPanel.current) { documentsPanel.current.open = true; documentsPanel.current.querySelector("summary")?.focus(); } }}>Review supporting documents</button>}
-              {nextStep.settings && <Link className="button primary" to={portalPath("/admin/settings") + "#admission-letter-settings"}>Complete admission letter settings</Link>}
+              {nextStep.settings && (user?.role === "ADMIN" ? <Link className="button primary" to={portalPath("/admin/settings") + "#admission-letter-settings"}>Complete admission letter settings</Link> : <p>Ask the administrator to complete admission letter settings.</p>)}
               {nextStep.clearance && <button type="button" className="button primary" disabled={saving} onClick={() => saveClearance("CLEARED", "")}>Complete clearance</button>}
             </section>}
             {ready && canReview && (allowedStatuses.includes("RETURNED") || allowedStatuses.includes("REJECTED")) && <div className="application-exceptions">

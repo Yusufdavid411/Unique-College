@@ -2,6 +2,7 @@ import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { lazy, Suspense, useEffect } from "react";
 import PublicLayout from "./components/PublicLayout.jsx";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
+import StaffPermissionRoute from "./components/StaffPermissionRoute.jsx";
 import AdminLayout from "./components/AdminLayout.jsx";
 import { StudentContinuation } from "./components/StudentTransfer.jsx";
 import ApplicantLayout from "./components/ApplicantLayout.jsx";
@@ -141,6 +142,11 @@ export default function App() {
           <Route path="department-students" element={<DepartmentStudents />} />
           <Route path="timetable" element={<TimetableWorkspace />} />
           <Route path="profile" element={<StaffProfile />} />
+          <Route path="applications" element={<StaffPermissionRoute permissions={["applications.read"]}><AdminApplications /></StaffPermissionRoute>} />
+          <Route path="screening" element={<StaffPermissionRoute permissions={["applications.read", "applications.review"]}><AdminScreening /></StaffPermissionRoute>} />
+          <Route path="registry" element={<StaffPermissionRoute permissions={["students.read"]}><AdminStudents /></StaffPermissionRoute>} />
+          <Route path="registry/:id" element={<StaffPermissionRoute permissions={["students.read"]}><AdminStudentRecord /></StaffPermissionRoute>} />
+          <Route path="announcements" element={<StaffPermissionRoute permissions={["announcements.manage"]}><AdminAnnouncements /></StaffPermissionRoute>} />
           <Route path="settings" element={<StaffSettings />} />
           <Route path="security" element={<Navigate to={portalPath("/staff/settings")} replace />} />
         </Route>
