@@ -23,7 +23,7 @@ export function StudentDashboard() {
     <div className="student-quick-grid">{[["My profile", "Keep your contact and next-of-kin information current.", "/student/profile", UserRound], ["Documents & receipts", "Access your accepted form and separate admission receipts.", "/student/records", FolderOpen], ["Academic record", "Review the programme and session assigned by the registry.", "/student/academic", GraduationCap]].map(([title, text, path, Icon]) => <Link className="student-card" to={portalPath(path)} key={path}><Icon size={23} /><h2>{title}</h2><p>{text}</p><span>Open <ArrowRight size={15} /></span></Link>)}</div>
     <StudentAnnouncements compact />
     <StudentAdvisers />
-    <details className="student-card student-future"><summary>Other academic services</summary><p>GPA/CGPA and transcripts will be enabled when their institutional rules are configured.</p></details>
+    <details className="student-card student-future"><summary>Other academic services</summary><p>Use the navigation for your timetable, attendance, published results with GPA/CGPA where an approved grading policy exists, school fees, transcript requests, completion and hostel allocation. Services show only records the school has configured for your account.</p></details>
   </>;
 }
 

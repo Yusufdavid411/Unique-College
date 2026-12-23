@@ -1,25 +1,55 @@
 import { useEffect, useState } from "react";
 import { Link, Outlet } from "react-router-dom";
-import { CalendarDays, ChartNoAxesCombined, Wallet, BookOpen, ClipboardCheck, LayoutDashboard, Users, Settings, UserRound } from "lucide-react";
+import { CalendarDays, ChartNoAxesCombined, Wallet, BookOpen, ClipboardCheck, FileCheck2, GraduationCap, Bell, LayoutDashboard, Users, Settings, UserRound } from "lucide-react";
 import ChangePassword from "../../components/ChangePassword.jsx";
 import PortalShell from "../../components/PortalShell.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { api } from "../../api/client.js";
 import { portalPath } from "../../api/portalLinks.js";
+import { StaffWorkspaceProvider, useStaffWorkspace } from "../../context/StaffWorkspaceContext.jsx";
+import { staffCapabilities } from "../../api/staffWorkspace.js";
 
-export default function StaffLayout() {
-  const { user } = useAuth();
-  const links = [["Dashboard", "/staff", LayoutDashboard], ["Academic workspace", "/staff/academic", BookOpen], ["Programme completion", "/staff/completion", ClipboardCheck], ["Teaching & attendance", "/staff/teaching", ClipboardCheck], ["Timetable", "/staff/timetable", CalendarDays], ["Department students", "/staff/department-students", Users], ...(user.permissions.includes("advisees.read") ? [["My students", "/staff/students", Users]] : []), ...(user.permissions.includes("school_fees.read") ? [["School fees", "/staff/fees", Wallet]] : []), ["Academic reports", "/staff/reporting", ChartNoAxesCombined], ["Profile & access", "/staff/profile", UserRound], ["Settings", "/staff/settings", Settings]];
-  return <PortalShell title="Staff portal" accountScope="staff" links={links}><Outlet /></PortalShell>;
+function staffLinks(record) {
+  const access = staffCapabilities(record);
+  return [
+    ["Dashboard", "/staff", LayoutDashboard],
+    ...(access.academic ? [["Academic workspace", "/staff/academic", BookOpen]] : []),
+    ...(access.teaching ? [["Teaching & attendance", "/staff/teaching", ClipboardCheck], ["Timetable", "/staff/timetable", CalendarDays]] : []),
+    ...(access.departmentStudents ? [["Department students", "/staff/department-students", Users], ["Programme completion", "/staff/completion", GraduationCap]] : []),
+    ...(access.reporting ? [["Academic reports", "/staff/reporting", ChartNoAxesCombined]] : []),
+    ...(access.advising ? [["My students", "/staff/students", Users]] : []),
+    ...(access.admissions ? [["Applications", "/staff/applications", FileCheck2]] : []),
+    ...(access.screening ? [["Screening & exams", "/staff/screening", ClipboardCheck]] : []),
+    ...(access.registry ? [["Student registry", "/staff/registry", Users]] : []),
+    ...(access.finance ? [["School fees", "/staff/fees", Wallet]] : []),
+    ...(access.announcements ? [["Announcements", "/staff/announcements", Bell]] : []),
+    ["Profile & access", "/staff/profile", UserRound], ["Settings", "/staff/settings", Settings]
+  ];
 }
-
+function StaffContent() {
+  const { record } = useStaffWorkspace();
+  return <PortalShell title="Staff portal" accountScope="staff" links={staffLinks(record)}><Outlet /></PortalShell>;
+}
+export default function StaffLayout() {
+  return <StaffWorkspaceProvider><StaffContent /></StaffWorkspaceProvider>;
+}
+const appointmentLabels={HOD:"Head of Department", DEPARTMENT_EXAM_OFFICER:"Department exam officer", GENERAL_EXAM_OFFICER:"General exam officer"};
 export function StaffDashboard() {
   const { user } = useAuth();
-  const [record, setRecord] = useState(null);
-  const [failed, setFailed] = useState(false);
-  const [revision, setRevision] = useState(0);
-  useEffect(() => { const controller = new AbortController(); setFailed(false); api.get("/staff/me", { signal: controller.signal }).then((response) => setRecord(response.data.data)).catch((error) => { if (error.code !== "ERR_CANCELED") setFailed(true); }); return () => controller.abort(); }, [revision]);
-  return <><header className="admin-header"><span className="eyebrow">Staff workspace</span><h1>Welcome, {user.name}</h1><p>{user.assignedRoles?.join(" · ") || "Your administrator has not assigned a role yet."}</p></header><section className="student-card"><h2>Your responsibilities</h2>{!record ? <p role="status">{failed ? "Your workspace could not be loaded." : "Loading your workspace…"}</p> : user.permissions.includes("advisees.read") ? <><p><strong>{record.studentCount}</strong> active student-session {record.studentCount === 1 ? "assignment" : "assignments"}</p><Link className="button primary" to={portalPath("/staff/students")}>View my students</Link><p>Only students assigned to you by the school are available here.</p></> : <p>Your account is active. Your administrator controls your roles and access. No adviser records have been shared with you. Check Teaching & attendance for assigned courses.</p>}{failed && <button className="button" onClick={() => setRevision((value) => value + 1)}>Try again</button>}</section><details className="student-card"><summary>What comes next?</summary><p>Open Teaching & attendance for assigned courses and class registers. Teaching assignments are separate from adviser assignments; open Timetable to view scheduled classes.</p></details></>;
+  const { record, error, loading, refresh } = useStaffWorkspace();
+  const links=staffLinks(record).filter(([,path])=>!["/staff","/staff/profile","/staff/settings"].includes(path));
+  const roles=record?.user?.assignedRoles || user.assignedRoles || [];
+  const access=staffCapabilities(record);
+  return <><header className="admin-header"><span className="eyebrow">Staff workspace</span><h1>Welcome, {user.name}</h1><p>{roles.join(" · ") || "Your administrator controls your roles and academic appointments."}</p></header>
+    <section className="student-card"><h2>Your responsibilities</h2>{loading && !record ? <p role="status">Loading your workspace…</p> : !record ? <><p>{error || "Your workspace could not be loaded."}</p><button className="button" onClick={()=>refresh()}>Try again</button></> : <>
+      {record.appointments?.map((appointment)=> <p key={appointment.responsibility + (appointment.department?.id || "global")}><strong>{appointmentLabels[appointment.responsibility] || appointment.responsibility}</strong> · {appointment.department?.name || "School-wide"}</p>)}
+      {access.teaching && <p><strong>{record.teachingCount}</strong> active course {record.teachingCount===1?"assignment":"assignments"}</p>}
+      {access.advising && <p><strong>{record.studentCount}</strong> active student-session {record.studentCount===1?"assignment":"assignments"}</p>}
+      {!links.length && <p>No operational responsibilities have been assigned. Contact the school administrator if you need access.</p>}
+      <p>Each workspace uses your current school permissions. Academic and financial records are separate.</p>
+    </>}</section>
+    {links.length>0 && <div className="student-quick-grid">{links.map(([label,path,Icon])=><Link className="student-card" to={portalPath(path)} key={path}><Icon size={23} aria-hidden="true"/><h2>{label}</h2><span>Open</span></Link>)}</div>}
+  </>;
 }
 
 export function StaffSettings() {

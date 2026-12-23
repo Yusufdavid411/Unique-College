@@ -81,6 +81,10 @@ test("assigned teaching staff record an exact class roster; other staff and stud
     assert.equal((await directory("/" + enrolments[0], student)).status, 403);
     const records = await success(await directory("?departmentId=" + department.id + "&search=student", hod));
     assert.equal(records.total, 1);
+    // The directory must show the effective approved corrected result, not an obsolete score.
+    const batch = await prisma.courseResultBatch.create({ data: { courseId: course.id, status: "PUBLISHED", publishedAt: new Date(), createdBy: hod.id } });
+    const result = await prisma.courseResultEntry.create({ data: { batchId: batch.id, registrationItemId: mark.registrationItemId, score: 70 } });
+    await prisma.academicResultCorrection.create({ data: { entryId: result.id, oldScore: 70, newScore: 80, reason: "Synthetic approved correction", status: "APPLIED", appliedAt: new Date(), createdBy: hod.id } });
     const academicRecord = await success(await directory("/" + enrolments[0], hod));
     assert.equal(academicRecord.student.user.name, student.name);
     assert.equal(academicRecord.student.user.email, undefined);
@@ -88,6 +92,7 @@ test("assigned teaching staff record an exact class roster; other staff and stud
     assert.equal(academicRecord.student.application.payments, undefined);
     assert.equal(academicRecord.courseRegistrations[0].items[0].attendance.PRESENT, 1);
     assert.equal(academicRecord.courseRegistrations[0].items[0].attendanceMarks, undefined);
+    assert.deepEqual(academicRecord.courseRegistrations[0].items[0].results, [{ score: 80, grade: null, corrected: true }]);
     await prisma.academicAppointment.updateMany({ where: { staffId: hod.id, departmentId: department.id }, data: { isActive: false, endedAt: new Date() } });
     assert.equal((await directory("/" + enrolments[0], hod)).status, 404);
     assert.equal((await success(await staffMe(hod))).capabilities.departmentStudents, false);
@@ -98,6 +103,9 @@ test("assigned teaching staff record an exact class roster; other staff and stud
       await prisma.attendanceMark.deleteMany({ where: { session: { courseId: course.id } } });
       await prisma.attendanceSession.deleteMany({ where: { courseId: course.id } });
       await prisma.teachingAssignment.deleteMany({ where: { courseId: course.id } });
+      await prisma.academicResultCorrection.deleteMany({ where: { entry: { batch: { courseId: course.id } } } });
+      await prisma.courseResultEntry.deleteMany({ where: { batch: { courseId: course.id } } });
+      await prisma.courseResultBatch.deleteMany({ where: { courseId: course.id } });
       await prisma.courseRegistrationItem.deleteMany({ where: { courseId: course.id } });
       await prisma.academicCourse.delete({ where: { id: course.id } });
     }

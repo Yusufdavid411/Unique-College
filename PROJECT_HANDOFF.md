@@ -548,3 +548,81 @@ Added administrative hostel inventory, configurable room capacity, explicit stud
 Academic reporting is available to active administrators (institution-wide) and staff currently appointed as a departmental HOD (own active department scope). Session, department, programme and level filters apply to real confirmed enrolments, registration and published-results aggregates; the report also identifies admitted active students awaiting confirmed enrolment. Student register detail is limited to academic identity, confirmed enrolment and registration status. No private contact, marks, fee, attendance, document or other unrelated data are exposed. Cross-department filters are rejected and HOD revocation takes effect on the next request. HOD navigation appears only when the server confirms access. Reporting is read-only; no synthetic dashboard metrics are presented as live data.
 
 Additive migration: `202612240025_hostel_reporting` (hostels, rooms and allocation history; composite enrolment ownership FK, room capacity and end-audit constraints, partial uniqueness for active allocation). Applied only to a separately named disposable PostgreSQL fixture database. Prisma validate/generate and migration deployment passed; three new unit tests and one comprehensive real local-DB API integration test passed, including concurrent capacity contention, ownership, revocation and department privacy. Vite production build passed. Mock-API Chromium UI tests at 1440, 390 and 320 CSS pixels verified student hostel display, admin allocation and inventory, HOD report filtering/navigation and no horizontal overflow; unrelated staff navigation/denial was also checked. No production migration, seed, deployment, provider or account changes. Parent portal and student email inbox remain approval-gated; financial and attendance reports remain separate from these academic reports.
+
+## 11. Integrated institutional roadmap candidate (24 December 2026)
+
+All currently authorized roadmap modules have been implemented and integrated
+into the existing shared React/Express/Prisma/PostgreSQL application on
+`feature/teaching-attendance`, preserving the public website, admissions flow,
+student and staff identity, exact department/programme/session/level ownership,
+existing blue-and-white mobile-first design, and protected portal boundaries.
+The main branch remains the separately approved public navigation release.
+
+Implemented candidate:
+- Lecturer/course assignments, attendance and scoped HOD student directory;
+  HOD academic records now show the effective approved corrected grade and
+  verified attendance, not obsolete result data or unrelated private records.
+- Teaching timetable: dated classes and administrative cancellation/rescheduling,
+  course, cohort, lecturer and venue conflict validation; student and lecturer
+  views derived from approved enrolment/assignments.
+- School-approved configurable grading policies, assessment weighting, grade
+  letters, credit-weighted semester GPA and programme CGPA within the existing
+  Student Results section. No fictitious grade bands; missing/pending/incompatible
+  results do not become zero. Formal published-result amendments follow
+  HOD → department exam officer → general exam officer and retain originals.
+- Student transcript requests, registry-reviewed private immutable PDF output,
+  and manual programme completion/graduation review. No guessed graduation
+  eligibility or degree classification.
+- School-fee draft/approval and quoted invoice snapshots, dedicated finance
+  permissions and private invoice/receipt PDFs. Separate disabled-by-default
+  verified payment ledger and replay protections; no amount or provider settings
+  inferred. Demo never clears real balances. Real collections, discounts,
+  refunds/installments and fee-gated services need school policy.
+- Institutional academic reports with department filters and real enrolment,
+  course-registration and published result counts. HOD scope is academic only.
+  Admin manages hostel inventory, capacity and allotments with transactional
+  conflict protection; student sees their own assignment history, no roommate
+  records or guessed hostel fees.
+- Role-aware staff dashboard and menu uses fresh `/staff/me` capabilities for
+  current appointments and lecturer/adviser assignments, separately granted
+  finance/admissions/registry/announcement permissions. Exam officers use the
+  existing approval workspace. Staff admissions/screening/registry routes reuse
+  existing API guards without sending staff into the admin portal. Revoking links
+  or roles removes server access; never rely on hidden UI for authorization.
+
+Google Drive integration, mailboxes and Parents Portal remain **on hold** as
+explicitly instructed. Archive requires the designated school account and
+access/retention approval. Mailbox provisioning requires school approval, vendor,
+domain and licensing decisions. Parent login and linking await school decision.
+No these-provider accounts, credentials, external uploads or mailboxes created.
+
+Validation of the fully merged feature code:
+- Final Prisma schema validate/generate succeeded; complete 25-migration chain
+  deployed to a new disposable localhost PostgreSQL 16.16 test database, never
+  production. All 167 backend tests passed serially with zero skips/failures and
+  external payment/email disabled; tests include real synthetic DB HTTP
+  permissions, transactions, duplicate/collision, corrected result and existing
+  admissions/academic lifecycle checks. Payment provider responses were mocked.
+- Vite production build succeeded with existing bundle-size warning.
+- Individual and integrated offline browser emulation at 1440, 390 and 320px:
+  student dashboard and full menu, grade/GPA/CGPA and transcript views, attendance,
+  HOD directory, timetable, fee screens, hostel/report views, and five staff
+  role types (HOD, lecturer, examination officer, finance, admissions/registry).
+  Navigation scope, no horizontal page overflow and mobile drawer/control behavior
+  checked. This is not physical-device or live-account acceptance testing.
+
+Before academic release (separate from already-live public navigation):
+1. Confirm school policy for grading bands/scale, assessment weights and repeat
+   rules, official fee schedules and payment-provider mode, completion and
+   transcript rules, timetable rooms, hostel capacity/allocation and finance
+   responsibilities. Configure only approved values; no automatic student
+   assignment, fee, attendance penalty or graduation.
+2. Obtain explicit approval for additive production database migrations
+   202612230021 and 202612240022–025. Verify production migration ledger,
+   authorized Neon connection, backups/restoration and compatibility first;
+   deploy migrations before backend and frontend. Do not point fixture tests,
+   seeds, previews or development accounts at the production database.
+3. Verify deployed API and frontend SHA and actual workflows under controlled
+   authorized staff/student accounts; check mobile device, private downloads,
+   permissions, email delivery and live merchant configuration independently.
+   Keep parent login, archive and mailbox requirements held.

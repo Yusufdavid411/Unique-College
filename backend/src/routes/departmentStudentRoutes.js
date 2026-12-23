@@ -6,6 +6,7 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import { ok } from "../utils/apiResponse.js";
 import { fail, uuid } from "../services/academicFlow.js";
 import { departmentCourseAccess } from "../services/academicResponsibilities.js";
+import { effectiveEntry, appliedCorrections } from "../services/gradingRecords.js";
 const router = Router();
 router.use(requireAuth, requireRole("ADMIN", "STAFF"), (req, res, next) => { res.set("Cache-Control", "no-store"); next(); });
 const enrolmentSelect = {
@@ -20,7 +21,7 @@ const academicDetails = {
     id: true, semester: true, status: true, submittedAt: true, reviewedAt: true,
     items: { select: {
       id: true, code: true, title: true, creditUnits: true,
-      results: { where: { batch: { status: "PUBLISHED" } }, select: { score: true } },
+      results: { where: { batch: { status: "PUBLISHED" } }, select: { score: true, batch: { select: { gradingPolicy: true } }, corrections: { ...appliedCorrections, select: { newScore: true } } } },
       attendanceMarks: { select: { status: true } }
     }, orderBy: { code: "asc" } }
   }, orderBy: { semester: "asc" } }
@@ -53,8 +54,8 @@ router.get("/:id", asyncHandler(async (req, res) => {
   // Only academic identifiers and summary records selected above; no raw user, private files, finance, or family details.
   ok(res, {
     ...enrolment, courseRegistrations: enrolment.courseRegistrations.map(registration => ({
-      ...registration, items: registration.items.map(({ attendanceMarks, ...item }) => ({
-        ...item, attendance: attendanceMarks.reduce((counts, { status }) => ({ ...counts, [status]: (counts[status] || 0) + 1 }), {})
+      ...registration, items: registration.items.map(({ attendanceMarks, results, ...item }) => ({
+        ...item, results: results.map((result) => { const { score, grade, corrected } = effectiveEntry(result); return { score, grade: grade?.label ?? null, corrected }; }), attendance: attendanceMarks.reduce((counts, { status }) => ({ ...counts, [status]: (counts[status] || 0) + 1 }), {})
       }))
     }))
   });
