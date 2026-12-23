@@ -40,6 +40,8 @@ import { RecoveryScreen } from "./components/AppErrorBoundary.jsx";
 import { canonicalPortalHref, portalPath, portalScope } from "./api/portalLinks.js";
 
 const DepartmentStudents = lazy(() => import("./components/DepartmentStudents.jsx"));
+const SchoolFeeWorkspace = lazy(() => import("./components/SchoolFeeWorkspace.jsx"));
+const StudentFees = lazy(() => import("./pages/student/StudentFees.jsx"));
 const TeachingWorkspace = lazy(() => import("./components/TeachingWorkspace.jsx"));
 const TimetableWorkspace = lazy(() => import("./components/TimetableWorkspace.jsx"));
 const StudentAttendance = lazy(() => import("./pages/student/StudentAttendance.jsx"));
@@ -123,6 +125,7 @@ export default function App() {
           <Route path="courses" element={<StudentCourses />} />
           <Route path="attendance" element={<StudentAttendance />} />
           <Route path="timetable" element={<TimetableWorkspace />} />
+          <Route path="fees" element={<StudentFees />} />
           <Route path="results" element={<StudentResults />} />
           <Route path="cbt" element={<StudentCbt />} />
           <Route path="records" element={<StudentRecords />} />
@@ -141,6 +144,7 @@ export default function App() {
           <Route path="teaching" element={<TeachingWorkspace />} />
           <Route path="department-students" element={<DepartmentStudents />} />
           <Route path="timetable" element={<TimetableWorkspace />} />
+          <Route path="fees" element={<SchoolFeeWorkspace />} />
           <Route path="profile" element={<StaffProfile />} />
           <Route path="applications" element={<StaffPermissionRoute permissions={["applications.read"]}><AdminApplications /></StaffPermissionRoute>} />
           <Route path="screening" element={<StaffPermissionRoute permissions={["applications.read", "applications.review"]}><AdminScreening /></StaffPermissionRoute>} />
@@ -178,6 +182,7 @@ export default function App() {
         <Route path="teaching" element={<TeachingWorkspace />} />
           <Route path="department-students" element={<DepartmentStudents />} />
           <Route path="timetable" element={<TimetableWorkspace />} />
+          <Route path="fees" element={<SchoolFeeWorkspace />} />
         <Route path="announcements" element={<AdminAnnouncements />} />
         <Route path="security" element={<Navigate to={`${portalPath("/admin/settings")}?tab=security`} replace />} />
       </Route>

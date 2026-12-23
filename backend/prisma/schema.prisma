@@ -425,6 +425,7 @@ model AcademicProgramme {
   enrolments StudentEnrolment[]
   courses AcademicCourse[]
   registrationWindows CourseRegistrationWindow[]
+  schoolFeeSchedules SchoolFeeSchedule[]
   @@index([departmentId])
   @@map("academic_programmes")
 }
@@ -438,6 +439,7 @@ model AcademicSession {
   enrolments StudentEnrolment[]
   courses AcademicCourse[]
   registrationWindows CourseRegistrationWindow[]
+  schoolFeeSchedules SchoolFeeSchedule[]
   @@map("academic_sessions")
 }
 
@@ -449,6 +451,7 @@ model AcademicLevel {
   enrolments StudentEnrolment[]
   courses AcademicCourse[]
   registrationWindows CourseRegistrationWindow[]
+  schoolFeeSchedules SchoolFeeSchedule[]
   @@map("academic_levels")
 }
 
@@ -513,6 +516,7 @@ model StudentEnrolment {
   level AcademicLevel @relation(fields: [levelId], references: [id], onDelete: Restrict)
   staffAssignments StaffStudentAssignment[]
   courseRegistrations CourseRegistration[]
+  schoolFeeInvoices SchoolFeeInvoice[]
   @@unique([studentId, sessionId])
   @@index([programmeId])
   @@index([sessionId])
@@ -758,4 +762,74 @@ model TimetableMeeting {
   @@index([startsAt, endsAt])
   @@index([venueKey, startsAt])
   @@map("timetable_meetings")
+}
+
+model SchoolFeeSchedule {
+  id String @id @default(uuid())
+  programmeId String
+  sessionId String
+  levelId String
+  semester Int
+  title String
+  currency String @default("NGN")
+  lines Json
+  amount Decimal @db.Decimal(12, 2)
+  status String @default("DRAFT")
+  createdBy String
+  approvedBy String?
+  approvalReference String?
+  approvedAt DateTime?
+  retiredAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  programme AcademicProgramme @relation(fields: [programmeId], references: [id], onDelete: Restrict)
+  session AcademicSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  level AcademicLevel @relation(fields: [levelId], references: [id], onDelete: Restrict)
+  invoices SchoolFeeInvoice[]
+  @@index([programmeId, sessionId, levelId, semester, status], map: "school_fee_schedule_scope_idx")
+  @@map("school_fee_schedules")
+}
+
+model SchoolFeeInvoice {
+  id String @id @default(uuid())
+  reference String @unique
+  enrolmentId String
+  scheduleId String
+  semester Int
+  title String
+  currency String
+  lines Json
+  amount Decimal @db.Decimal(12, 2)
+  studentName String
+  studentNumber String
+  programmeName String
+  departmentName String
+  sessionName String
+  levelName String
+  issuedBy String
+  issuedAt DateTime @default(now())
+  enrolment StudentEnrolment @relation(fields: [enrolmentId], references: [id], onDelete: Restrict)
+  schedule SchoolFeeSchedule @relation(fields: [scheduleId], references: [id], onDelete: Restrict)
+  payments SchoolFeePayment[]
+  @@unique([enrolmentId, semester])
+  @@index([scheduleId])
+  @@map("school_fee_invoices")
+}
+
+model SchoolFeePayment {
+  id String @id @default(uuid())
+  invoiceId String
+  reference String @unique
+  amount Decimal @db.Decimal(12, 2)
+  currency String
+  mode String
+  status String @default("PENDING")
+  checkoutUrl String?
+  checkoutStartedAt DateTime?
+  providerTransactionId String? @unique
+  verifiedAt DateTime?
+  createdAt DateTime @default(now())
+  invoice SchoolFeeInvoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  @@unique([invoiceId, mode])
+  @@map("school_fee_payments")
 }

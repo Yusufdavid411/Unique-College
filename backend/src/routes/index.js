@@ -23,6 +23,7 @@ import eventRoutes from "./eventRoutes.js";
 import userRoutes from "./userRoutes.js";
 import recordRoutes from "./recordRoutes.js";
 import paymentGatewayRoutes from "./paymentGatewayRoutes.js";
+import schoolFeeRoutes from "./schoolFeeRoutes.js";
 import analyticsRoutes from "./analyticsRoutes.js";
 import studentRoutes from "./studentRoutes.js";
 import screeningRoutes from "./screeningRoutes.js";
@@ -77,6 +78,7 @@ router.use("/cbt", cbtRoutes);
 router.use("/announcements", announcementRoutes);
 router.use("/records", recordRoutes);
 router.use("/payments/flutterwave", paymentGatewayRoutes);
+router.use("/school-fees", schoolFeeRoutes);
 router.use("/analytics", analyticsRoutes);
 
 export default router;
