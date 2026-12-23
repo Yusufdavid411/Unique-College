@@ -491,3 +491,19 @@ David requested the approved remaining modules A-to-Z: timetable, grade scale/as
 Department links: student academic services derive from the authenticated student's assigned programme, department, session and level, and approved course registrations where relevant. HOD sees only their own current appointed department's academic identifiers, enrolments, course registrations, published marks and attendance summaries. New Department Students page uses a private server-side list/detail query and scoped search/pagination; no guardian details, passwords, contact records, admission documents or payment records are exposed. Assignment revocation immediately removes access. Admin and other roles retain existing separately scoped controls.
 
 Public navigation release: David explicitly authorized the menu/homepage update; main commit 41735c4 pushed, served bundle updated and visible Portals dropdown and Home cards verified on the live site. No academic migration or parent login released. On the development branch, HOD directory integration passed in isolated PG; desktop, 390 and 320px fictional-browser checks passed. Reconciled the stale screening integration to approval -> verified screening fee -> schedule -> result, and the staff foundation fixture to the already-approved optional student password behavior. No application rule changed. Full serial disposable database suite now 149/149 passed, zero skipped; Vite build passed. The other institutional modules are currently being developed as independently tested feature changes, not live.
+
+## Archive and school email approval gate (24 December 2026)
+
+David clarified that Google Drive integration cannot be built now; he will
+provide a designated school email/account later. Both the existing archive
+design and future activation checklist are in
+[docs/ARCHIVE_DESIGN.md](docs/ARCHIVE_DESIGN.md). No archive implementation,
+OAuth credentials, schema, folders, uploads or production actions were added.
+The student/school email inbox is provisional, only if the school approves:
+[docs/SCHOOL_MAILBOX_PROVISIONING_PLAN.md](docs/SCHOOL_MAILBOX_PROVISIONING_PLAN.md)
+records the provider/licensing/domain decision, scope, audit, account lifecycle
+and verification requirements. Do not provision or claim mailboxes exist.
+Existing transactional notifications are distinct from mailbox hosting. Parent
+portal implementation remains explicitly on hold. This planning revision made
+only documentation changes; no database, provider, code, build or deployment
+actions were required.
