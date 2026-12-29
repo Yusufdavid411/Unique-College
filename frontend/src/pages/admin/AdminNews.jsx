@@ -3,7 +3,6 @@ import AdminNotice from "../../components/AdminNotice.jsx";
 import CmsImage from "../../components/CmsImage.jsx";
 import LoadingButton from "../../components/LoadingButton.jsx";
 import { api, apiErrorMessage } from "../../api/client.js";
-import { assetPaths } from "../../data/siteData.js";
 
 const empty = { title: "", excerpt: "", content: "", isPublished: true };
 
@@ -44,7 +43,7 @@ export default function AdminNews() {
       setForm(empty);
       setImage(null);
       formElement.reset();
-      setNotice({ type: "success", message: "News item saved." });
+      setNotice({ type: "success", message: form.isPublished ? "News item published to the website News section." : "Draft news item saved. Not visible publicly." });
       load();
     } catch (error) {
       setNotice({ type: "error", message: apiErrorMessage(error, "News item could not be saved.") });
@@ -81,10 +80,10 @@ export default function AdminNews() {
                 className="admin-list-thumb"
                 path={item.imagePath}
                 isPublished={item.isPublished}
-                fallback={assetPaths.admissionFlyer}
+                unavailableLabel="Image unavailable"
                 alt={item.title}
               />
-              <div><strong>{item.title}</strong><span>{item.excerpt}</span></div>
+              <div><strong>{item.title}</strong><span>{item.excerpt}</span><small>{item.isPublished ? "Published" : "Draft"}</small></div>
               <button type="button" disabled={submitting} onClick={() => { setEditing(item.id); setImage(null); setForm({ title: item.title, excerpt: item.excerpt, content: item.content, isPublished: item.isPublished }); }}>Edit</button>
               <LoadingButton className="list-button" loading={busyId === item.id} loadingText="Deleting..." onClick={() => remove(item.id)}>
                 Delete

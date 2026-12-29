@@ -100,66 +100,9 @@ export const assetPaths = {
   studentPortraitGroup: "/school-assets/student-portrait-group.jpg"
 };
 
-const generalRequirements =
-  "Relevant O-Level credits including English, Mathematics, Biology, Chemistry, Physics, or related science subjects as applicable to the programme.";
-
-export const programs = [
-  {
-    title: "Community Health Extension Workers (CHEW) ND",
-    duration: "6 semesters",
-    requirements: generalRequirements,
-    summary:
-      "National Diploma training for primary healthcare practice, community health service, prevention, and patient support."
-  },
-  {
-    title: "Pharmacy Technician ND",
-    duration: "6 semesters",
-    requirements: generalRequirements,
-    summary:
-      "Training for pharmacy support practice, medicine handling, dispensing assistance, inventory, and patient-focused service."
-  },
-  {
-    title: "Medical Laboratory Technician (MLT) ND",
-    duration: "6 semesters",
-    requirements: generalRequirements,
-    summary:
-      "Practical laboratory training for diagnostic support, specimen handling, basic analysis, and safe laboratory procedures."
-  },
-  {
-    title: "Health Information Management (HIM) ND",
-    duration: "6 semesters",
-    requirements: generalRequirements,
-    summary:
-      "Training in health records, data handling, hospital information workflow, reporting, and digital health administration."
-  },
-  {
-    title: "Public Health Science ND",
-    duration: "6 semesters",
-    requirements: generalRequirements,
-    summary:
-      "Public health training focused on prevention, health education, epidemiology basics, and community health systems."
-  },
-  {
-    title: "Health Promotion Science ND",
-    duration: "6 semesters",
-    requirements: generalRequirements,
-    summary:
-      "Training for health awareness, behavior change communication, outreach planning, and community health promotion."
-  },
-  {
-    title: "Artificial Intelligence in Healthcare System Management",
-    duration: "Effective Next Year",
-    requirements: generalRequirements,
-    summary:
-      "A future-focused programme introducing AI-supported healthcare administration, health data systems, digital decision support, and responsible technology use in healthcare management."
-  }
-];
-
 export const stats = [
   [schoolInfo.registrationNumber, "Registered Institution"],
-  ["2026/2027", "Admission Open"],
-  ["7", "Programmes"],
-  ["6 Semesters", "Programme Duration"]
+  ["2026/2027", "Admission Open"]
 ];
 
 export const leadershipProfiles = [

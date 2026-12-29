@@ -1,0 +1,42 @@
+.publication-media-unavailable {
+  display: grid;
+  place-items: center;
+  min-height: 68px;
+  padding: 12px;
+  background: #f3f5f7;
+  color: #334155;
+  font-size: 0.85rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.admin-gallery-list .publication-media-unavailable {
+  width: 86px;
+  flex: 0 0 86px;
+  border-radius: 8px;
+}
+.gallery-card .publication-media-unavailable,
+.news-card-media .publication-media-unavailable {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+}
+.gallery-card .publication-media-unavailable {
+  color: #334155;
+}
+.gallery-card .gallery-description {
+  max-height: 4.5em;
+  overflow: auto;
+  margin: 6px 0 0;
+  font-size: 0.9rem;
+}
+.gallery-album + .gallery-album {
+  margin-top: 32px;
+}
+.gallery-album-selector {
+  display: block;
+  max-width: 420px;
+  margin-bottom: 24px;
+}
+.gallery-album-selector select {
+  display: block;
+  width: 100%;
+}

@@ -6,7 +6,7 @@ import LoadingButton from "../../components/LoadingButton.jsx";
 import { ErrorToast } from "../../components/ToastNotifications.jsx";
 import FormPurchaseRequired from "../../components/FormPurchaseRequired.jsx";
 import { useApplicant } from "../../context/ApplicantContext.jsx";
-import { programs } from "../../data/siteData.js";
+import { usePublicProgrammes } from "../../api/publicProgrammes.js";
 import { portalPath } from "../../api/portalLinks.js";
 
 const baseSubjects = ["English Language", "Mathematics", "Chemistry", "Physics", "Biology/Health Science"];
@@ -32,7 +32,7 @@ function toForm(application) {
     guardianAddress: application?.guardianAddress || "",
     guardianRelationship: application?.guardianRelationship || "",
     guardianPhone: application?.guardianPhone || "",
-    courseOfInterest: application?.courseOfInterest || programs[0].title,
+    courseOfInterest: application?.courseOfInterest || "",
     previousQualification: application?.previousQualification || "",
     educationRecords: application?.educationRecords?.length ? application.educationRecords : blankEducation(),
     sponsorName: application?.sponsorName || "",
@@ -45,6 +45,7 @@ function toForm(application) {
 
 export default function ApplicantApplicationForm() {
   const navigate = useNavigate();
+  const { programmes, state: programmeState } = usePublicProgrammes();
   const { application, formAccess, loading, refresh } = useApplicant();
   const [form, setForm] = useState(() => toForm(null));
   const [busy, setBusy] = useState("");
@@ -109,7 +110,7 @@ export default function ApplicantApplicationForm() {
 
         <fieldset disabled={!editable || Boolean(busy)}>
           <legend><span>C</span>Programme and education</legend>
-          <div className="portal-form-grid"><label>Course of interest<select name="courseOfInterest" value={form.courseOfInterest} onChange={update}>{programs.map((program) => <option key={program.title}>{program.title}</option>)}</select></label><label>Previous qualification<input name="previousQualification" value={form.previousQualification} onChange={update} placeholder="WAEC, NECO, NABTEB, diploma, or other" /></label></div>
+          <div className="portal-form-grid"><label>Course of interest<select name="courseOfInterest" required disabled={programmeState !== "ready"} value={form.courseOfInterest} onChange={update}><option value="">{programmeState === "loading" ? "Loading programmes…" : "Choose a programme"}</option>{form.courseOfInterest && !programmes.some((program) => program.title === form.courseOfInterest) && <option value={form.courseOfInterest}>{form.courseOfInterest} (saved choice)</option>}{programmes.map((program) => <option key={program.id}>{program.title}</option>)}</select>{programmeState === "error" && <small role="alert">Current programmes could not be loaded. Reload to change your selection.</small>}</label><label>Previous qualification<input name="previousQualification" value={form.previousQualification} onChange={update} placeholder="WAEC, NECO, NABTEB, diploma, or other" /></label></div>
           <div className="education-table">
             <div className="education-row heading"><span>Subject</span><span>Grade</span><span>Exam body</span><span>Year</span><span /></div>
             {form.educationRecords.map((record, index) => (

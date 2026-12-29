@@ -154,8 +154,8 @@ export const newsSchema = z.object({
 
 export const gallerySchema = z.object({
   body: z.object({
-    title: z.string().trim().min(2),
-    category: z.string().trim().min(2),
+    title: z.string().trim().min(2).max(200),
+    category: z.string().trim().min(2).max(120),
     description: optionalString,
     isPublished: publicationBoolean.optional()
   }),

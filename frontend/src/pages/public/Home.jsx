@@ -8,13 +8,20 @@ import LeadershipWelcome from "../../components/LeadershipWelcome.jsx";
 import EventsPreview from "../../components/EventsPreview.jsx";
 import { useAdmissions } from "../../context/AdmissionsContext.jsx";
 import ApplyLink from "../../components/ApplyLink.jsx";
-import { assetPaths, heroSlides, programs, stats } from "../../data/siteData.js";
+import { assetPaths, heroSlides, stats } from "../../data/siteData.js";
 import { useSchool } from "../../context/SchoolContext.jsx";
+import { usePublicProgrammes } from "../../api/publicProgrammes.js";
 import { publicPortals } from "../../api/portalLinks.js";
 
 export default function Home() {
   const { schoolInfo } = useSchool();
-  const displayStats = stats.map(([value, label]) => [label === "Registered Institution" ? schoolInfo.registrationNumber : label === "Admission Open" ? schoolInfo.admissionSession.replace(/ Academic Session$/i, "") : value, label === "Admission Open" ? "Academic session" : label]);
+  const { programmes, state: programmesState } = usePublicProgrammes();
+  const displayStats = stats.map(([value, label]) => [label === "Registered Institution" ? schoolInfo.registrationNumber : label === "Admission Open" ? schoolInfo.admissionSession.replace(/ Academic Session$/i, "") : value, label === "Admission Open" ? "Academic session" : label]).filter(([, label]) => !["Programmes", "Programme Duration"].includes(label));
+  if (programmesState === "ready") {
+    displayStats.push([String(programmes.length), "Programmes"]);
+    const durations = [...new Set(programmes.map((programme) => programme.duration))];
+    if (durations.length) displayStats.push([durations.length === 1 ? durations[0] : "Varies", "Programme Duration"]);
+  }
   const { policy } = useAdmissions();
   const [news, setNews] = useState([]);
   const [newsLoading, setNewsLoading] = useState(true);
@@ -101,7 +108,7 @@ export default function Home() {
         {[
           [Microscope, "Medical Laboratory Training", "Diagnostic support skills and safe laboratory practice."],
           [Activity, "Primary Health Care Focus", "Health personnel prepared for meaningful service in communities."],
-          [BookOpen, "Seven Programmes", "Updated academic options including Artificial Intelligence in Healthcare System Management, effective next year."],
+          [BookOpen, programmesState === "ready" ? `${programmes.length} Programmes` : "Academic Programmes", "Explore our published academic options and official admission requirements."],
           [ShieldCheck, "Approval and registration", `${schoolInfo.registrationNumber}. ${schoolInfo.approval}`]
         ].map(([Icon, title, text]) => (
           <article className="feature-card" key={title}>
@@ -117,8 +124,11 @@ export default function Home() {
           <span className="eyebrow">Courses</span>
           <h2>Available Programmes</h2>
         </div>
+        {programmesState === "loading" && <p role="status">Loading programmes…</p>}
+        {programmesState === "error" && <p role="alert">Programmes could not be loaded. Please try again shortly.</p>}
+        {programmesState === "ready" && !programmes.length && <p>No programmes are currently published.</p>}
         <ResponsiveCarousel
-          items={programs.slice(0, 3)}
+          items={programmes.slice(0, 3)}
           getKey={(program) => program.title}
           ariaLabel="Featured programmes"
           renderItem={(program) => (

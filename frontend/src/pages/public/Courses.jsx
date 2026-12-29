@@ -1,8 +1,9 @@
 import CourseCard from "../../components/CourseCard.jsx";
 import Seo from "../../components/Seo.jsx";
-import { programs } from "../../data/siteData.js";
+import { usePublicProgrammes } from "../../api/publicProgrammes.js";
 
 export default function Courses() {
+  const { programmes, state } = usePublicProgrammes();
   return (
     <>
       <Seo title="Courses" description="Health science programmes, duration, and requirements at Unique College." />
@@ -19,8 +20,11 @@ export default function Courses() {
           <p>Review the programme overview first, then expand a card to see its admission requirements and application link.</p>
         </div>
         <div className="course-card-grid">
-          {programs.map((program, index) => (
-            <CourseCard program={program} index={index} key={program.title} />
+          {state === "loading" && <p role="status">Loading programmes…</p>}
+          {state === "error" && <p role="alert">Programmes could not be loaded. Please try again shortly.</p>}
+          {state === "ready" && !programmes.length && <p>No programmes are currently published.</p>}
+          {programmes.map((program, index) => (
+            <CourseCard program={program} index={index} key={program.id} />
           ))}
         </div>
       </section>

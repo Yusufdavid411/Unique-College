@@ -2,7 +2,7 @@ import { useState } from "react";
 import Seo from "../../components/Seo.jsx";
 import LoadingButton from "../../components/LoadingButton.jsx";
 import { api, apiErrorMessage } from "../../api/client.js";
-import { programs } from "../../data/siteData.js";
+import { usePublicProgrammes } from "../../api/publicProgrammes.js";
 
 const initial = {
   fullName: "",
@@ -12,10 +12,11 @@ const initial = {
   dateOfBirth: "",
   address: "",
   state: "",
-  courseOfInterest: programs[0].title
+  courseOfInterest: ""
 };
 
 export default function Application() {
+  const { programmes, state: programmeState } = usePublicProgrammes();
   const [form, setForm] = useState(initial);
   const [passport, setPassport] = useState(null);
   const [status, setStatus] = useState({ type: "", message: "" });
@@ -23,7 +24,7 @@ export default function Application() {
 
   async function submit(event) {
     event.preventDefault();
-    if (!event.currentTarget.checkValidity() || !passport) {
+    if (!event.currentTarget.checkValidity() || !passport || !form.courseOfInterest || programmeState !== "ready") {
       setStatus({ type: "error", message: "Please complete every required field and upload a passport photograph." });
       return;
     }
@@ -70,9 +71,11 @@ export default function Application() {
           </select>
           <input required type="date" value={form.dateOfBirth} onChange={(e) => setForm({ ...form, dateOfBirth: e.target.value })} />
           <input required placeholder="State" value={form.state} onChange={(e) => setForm({ ...form, state: e.target.value })} />
-          <select value={form.courseOfInterest} onChange={(e) => setForm({ ...form, courseOfInterest: e.target.value })}>
-            {programs.map((program) => <option key={program.title}>{program.title}</option>)}
+          <select required disabled={programmeState !== "ready"} value={form.courseOfInterest} onChange={(e) => setForm({ ...form, courseOfInterest: e.target.value })}>
+            <option value="">{programmeState === "loading" ? "Loading programmes…" : "Choose a programme"}</option>
+            {programmes.map((program) => <option key={program.id}>{program.title}</option>)}
           </select>
+          {programmeState === "error" && <p role="alert">Programmes could not be loaded. Please try again shortly.</p>}
           <textarea required placeholder="Address" rows="4" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
           <label className="file-field">Passport photograph<input required accept="image/png,image/jpeg,image/webp" type="file" onChange={(e) => setPassport(e.target.files?.[0] || null)} /></label>
           <LoadingButton type="submit" loading={submitting} loadingText="Submitting application...">

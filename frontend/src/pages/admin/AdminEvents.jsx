@@ -22,7 +22,7 @@ export default function AdminEvents() {
       const data = { ...form, startsAt: new Date(form.startsAt).toISOString(), endsAt: new Date(form.endsAt).toISOString() };
       if (editing) await api.put("/events/" + editing, data);
       else await api.post("/events", data);
-      setForm(blank); setEditing(""); await load(); setNotice("Event saved.");
+      setForm(blank); setEditing(""); await load(); setNotice(form.isPublished ? "Event published to the website Events section." : "Draft event saved. Not visible publicly.");
     } catch (error) { setNotice(apiErrorMessage(error)); }
     finally { setBusy(false); }
   }
