@@ -53,6 +53,18 @@ export default function AcademicWorkspace() {
     if (busy || !await confirm({ title: "End this appointment?", message: `Remove ${item.staff.name}'s ${responsibilityLabels[item.responsibility]} responsibility? Their login and audit history remain.`, confirmLabel: "End appointment", danger: true })) return;
     await mutate(`/academic-work/appointments/${item.id}`, "DELETE");
   }
+  async function replaceAppointment(event, item) {
+    event.preventDefault();
+    const staffId = new FormData(event.currentTarget).get("staffId");
+    if (!staffId || busy) return;
+    const next = options.staff.find((member) => member.id === staffId);
+    if (!next || !await confirm({
+      title: "Transfer academic responsibility?",
+      message: `Transfer ${responsibilityLabels[item.responsibility]} for ${item.department?.name || "the school"} from ${item.staff.name} to ${next.name}? Existing student records and historical actions remain. Old role access ends, and a new HOD profile will need approval in Leadership.`,
+      confirmLabel: "Transfer responsibility"
+    })) return;
+    await mutate(`/academic-work/appointments/${item.id}/replace`, "POST", { staffId });
+  }
   function addAppointment(event) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -80,7 +92,13 @@ export default function AcademicWorkspace() {
         </form>}
         <div className="admin-list">{options.appointments.filter((item) => item.isActive).map((item) => <article key={item.id} className="admin-list-item">
           <div><strong>{item.staff.name}</strong><span>{responsibilityLabels[item.responsibility]} · {item.department?.name || "School-wide"}</span></div>
-          {admin && <button className="button secondary" type="button" disabled={busy} onClick={() => endAppointment(item)}>End appointment</button>}
+          {admin && <div>
+            <form onSubmit={(event) => replaceAppointment(event, item)}>
+              <label>Replace with<select name="staffId" required defaultValue="" disabled={busy}><option value="">Select new staff</option>{options.staff.filter((member) => member.id !== item.staff.id).map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}</select></label>
+              <button className="button secondary" disabled={busy} type="submit">Transfer</button>
+            </form>
+            <button className="button secondary" type="button" disabled={busy} onClick={() => endAppointment(item)}>End appointment</button>
+          </div>}
         </article>)}</div>
         {!options.appointments.some((item) => item.isActive) && <p>No responsibilities assigned.</p>}
       </section>

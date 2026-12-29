@@ -3,13 +3,7 @@ import { Navigate, useParams } from "react-router-dom";
 import LeadershipImageLightbox from "../../components/LeadershipImageLightbox.jsx";
 import LeadershipProfileCard from "../../components/LeadershipProfileCard.jsx";
 import Seo from "../../components/Seo.jsx";
-import { leadershipProfiles } from "../../data/siteData.js";
-
-const profilesByGroup = leadershipProfiles.reduce((groups, profile) => {
-  if (!groups[profile.group]) groups[profile.group] = [];
-  groups[profile.group].push(profile);
-  return groups;
-}, {});
+import { useLeadershipDirectory } from "../../api/leadership.js";
 
 const leadershipCategories = {
   executive: {
@@ -40,6 +34,7 @@ const leadershipCategories = {
 
 export default function Leadership() {
   const { category } = useParams();
+  const { profiles, loading, error, retry } = useLeadershipDirectory();
   const [selectedPortrait, setSelectedPortrait] = useState(null);
   const selectedCategory = leadershipCategories[category];
 
@@ -49,7 +44,7 @@ export default function Leadership() {
 
   if (!selectedCategory) return <Navigate to="/leadership/executive" replace />;
 
-  const selectedProfiles = profilesByGroup[selectedCategory.group] || [];
+  const selectedProfiles = profiles.filter((profile) => profile.group === selectedCategory.group);
 
   return (
     <>
@@ -72,19 +67,22 @@ export default function Leadership() {
               <p>Open a profile for more details, or select a portrait to view the full leadership gallery.</p>
             </div>
           </div>
+          {loading && <p role="status">Loading leadership profiles…</p>}
+          {error && <p role="status">Leadership profiles could not be loaded. <button type="button" className="button secondary" onClick={retry}>Retry</button></p>}
+          {!loading && !error && !selectedProfiles.length && <p>No published profiles in this category yet.</p>}
           <div className="leadership-grid">
             {selectedProfiles.map((profile, index) => (
               <LeadershipProfileCard
                 profile={profile}
                 onOpenPortrait={() => setSelectedPortrait(index)}
-                key={`${profile.name}-${profile.role}`}
+                key={profile.id}
               />
             ))}
           </div>
         </div>
       </section>
 
-      {selectedPortrait !== null && (
+      {selectedPortrait !== null && selectedProfiles[selectedPortrait] && (
         <LeadershipImageLightbox
           profiles={selectedProfiles}
           currentIndex={selectedPortrait}

@@ -39,8 +39,8 @@ export default function LeadershipProfileCard({ profile, onOpenPortrait }) {
             <p>{profile.summary}</p>
             <h4>Profile highlights</h4>
             <ul>
-              {profile.achievements.map((achievement) => (
-                <li key={achievement}><Award size={16} />{achievement}</li>
+              {profile.achievements.map((achievement, index) => (
+                <li key={index}><Award size={16} />{achievement}</li>
               ))}
             </ul>
           </div>

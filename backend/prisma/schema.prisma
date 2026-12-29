@@ -472,8 +472,35 @@ model AcademicAppointment {
   endedAt DateTime?
   staff User @relation(fields: [staffId], references: [id], onDelete: Restrict)
   department AcademicDepartment? @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  leadershipProfile LeadershipProfile?
   @@index([staffId, isActive])
   @@map("academic_appointments")
+}
+
+
+model LeadershipProfile {
+  id                String   @id @default(uuid())
+  group             String
+  name              String
+  role              String
+  imagePath         String?
+  summary           String
+  achievements      String[] @default([])
+  sortOrder         Int      @default(0)
+  isPublished       Boolean  @default(false)
+  appointmentId     String?  @unique
+  legacyUnlinked    Boolean  @default(false)
+  welcomeTitle      String?
+  welcomeLabel      String?
+  welcomeParagraphs String[] @default([])
+  welcomePoints     String[] @default([])
+  showWelcome       Boolean  @default(false)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  appointment       AcademicAppointment? @relation(fields: [appointmentId], references: [id], onDelete: Restrict)
+
+  @@index([group, sortOrder])
+  @@map("leadership_profiles")
 }
 
 model AcademicCourse {

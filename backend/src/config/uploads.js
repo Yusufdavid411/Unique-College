@@ -12,6 +12,7 @@ export const uploadRoot = process.env.UPLOAD_ROOT
 export const uploadFolders = {
   applications: path.join(uploadRoot, "applications"),
   gallery: path.join(uploadRoot, "gallery"),
+  leadership: path.join(uploadRoot, "leadership"),
   documents: path.join(uploadRoot, "documents"),
   profiles: path.join(uploadRoot, "profiles")
 };

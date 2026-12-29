@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Activity, ArrowRight, BookOpen, BriefcaseBusiness, CheckCircle2, GraduationCap, Microscope, ShieldCheck, UsersRound } from "lucide-react";
+import { Activity, ArrowRight, BookOpen, BriefcaseBusiness, GraduationCap, Microscope, ShieldCheck, UsersRound } from "lucide-react";
 import { api, assetUrl } from "../../api/client.js";
 import ResponsiveCarousel from "../../components/ResponsiveCarousel.jsx";
 import Seo from "../../components/Seo.jsx";
+import LeadershipWelcome from "../../components/LeadershipWelcome.jsx";
 import EventsPreview from "../../components/EventsPreview.jsx";
 import { useAdmissions } from "../../context/AdmissionsContext.jsx";
 import ApplyLink from "../../components/ApplyLink.jsx";
-import { assetPaths, heroSlides, leadershipWelcome, programs, stats } from "../../data/siteData.js";
+import { assetPaths, heroSlides, programs, stats } from "../../data/siteData.js";
 import { useSchool } from "../../context/SchoolContext.jsx";
 import { publicPortals } from "../../api/portalLinks.js";
 
@@ -82,25 +83,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="section leadership-section">
-        <div className="leader-portrait">
-          <img src={leadershipWelcome.image} alt={leadershipWelcome.name} loading="lazy" />
-          <div>
-            <strong>{leadershipWelcome.name}</strong>
-            <span>{leadershipWelcome.role}</span>
-          </div>
-        </div>
-        <div className="leader-copy">
-          <span className="eyebrow">{leadershipWelcome.label}</span>
-          <h2>{leadershipWelcome.title}</h2>
-          {leadershipWelcome.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
-          <div className="leader-points">
-            {leadershipWelcome.points.map((point) => (
-              <span key={point}><CheckCircle2 size={20} />{point}</span>
-            ))}
-          </div>
-        </div>
-      </section>
+      <LeadershipWelcome />
 
       <section className="section split-section">
         <div>

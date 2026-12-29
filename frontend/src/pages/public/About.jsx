@@ -1,5 +1,6 @@
 import Seo from "../../components/Seo.jsx";
-import { anthem, assetPaths, leadershipWelcome, pledge } from "../../data/siteData.js";
+import LeadershipWelcome from "../../components/LeadershipWelcome.jsx";
+import { anthem, assetPaths, pledge } from "../../data/siteData.js";
 import { useSchool } from "../../context/SchoolContext.jsx";
 
 export default function About() {
@@ -11,20 +12,7 @@ export default function About() {
         <span className="eyebrow">About Unique College</span>
         <h1>{schoolInfo.motto} In Health Science Education.</h1>
       </section>
-      <section className="section leadership-section about-leadership">
-        <div className="leader-portrait">
-          <img src={leadershipWelcome.image} alt={leadershipWelcome.name} loading="lazy" />
-          <div>
-            <strong>{leadershipWelcome.name}</strong>
-            <span>{leadershipWelcome.role}</span>
-          </div>
-        </div>
-        <div className="leader-copy">
-          <span className="eyebrow">{leadershipWelcome.label}</span>
-          <h2>{leadershipWelcome.title}</h2>
-          {leadershipWelcome.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
-        </div>
-      </section>
+      <LeadershipWelcome about />
       <section className="section split-section">
         <div className="stack">
           <article>

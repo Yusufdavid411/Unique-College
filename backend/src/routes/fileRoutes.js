@@ -6,6 +6,7 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import { permissionsFor } from "../services/permissions.js";
 import { canReadApplicantFile, resolveUploadPath } from "../services/fileAccess.js";
 import { sendStoredFile } from "../services/storage.js";
+import { publicLeadershipWhere } from "../services/leadershipDirectory.js";
 
 export const publicFile = asyncHandler(async (req, res, next) => {
   const storedPath = "/uploads" + req.path;
@@ -15,8 +16,10 @@ export const publicFile = asyncHandler(async (req, res, next) => {
     prisma.news.findFirst({ where: { imagePath: storedPath, isPublished: true }, select: { id: true } }),
     prisma.gallery.findFirst({ where: { imagePath: storedPath, isPublished: true }, select: { id: true } })
   ]);
-  if (!news && !gallery) return res.sendStatus(404);
+  const leadership = storedPath.startsWith("/uploads/leadership/") ? await prisma.leadershipProfile.findFirst({ where: { ...publicLeadershipWhere, imagePath: storedPath }, select: { id: true } }) : null;
+  if (!news && !gallery && !leadership) return res.sendStatus(404);
   res.set("X-Content-Type-Options", "nosniff");
+  if (leadership) res.set("Cache-Control", "no-store");
   await sendStoredFile(storedPath, res);
 });
 
@@ -33,6 +36,9 @@ router.get("/", requireAuth, asyncHandler(async (req, res, next) => {
       prisma.gallery.findFirst({ where: { imagePath: storedPath }, select: { id: true } })
     ]);
     permitted = Boolean(news || gallery);
+  }
+  if (!permitted && req.user.role === "ADMIN" && storedPath.startsWith("/uploads/leadership/")) {
+    permitted = Boolean(await prisma.leadershipProfile.findFirst({ where: { imagePath: storedPath }, select: { id: true } }));
   }
   if (!permitted) {
     const application = await prisma.application.findFirst({

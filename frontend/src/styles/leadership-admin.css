@@ -1,0 +1,22 @@
+.leadership-admin > section,
+.leadership-admin .leadership-editor,
+.leadership-admin .student-field-grid > label { min-width: 0; }
+.leadership-admin .leadership-editor { scroll-margin-top: 85px; }
+.leadership-admin .admin-gallery-list { margin-top: 12px; margin-bottom: 12px; }
+.leadership-admin .admin-gallery-list article {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 8px 12px;
+}
+.leadership-admin .admin-gallery-list article img { width: 76px; height: 70px; }
+.leadership-admin .admin-gallery-list article div { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.leadership-admin .admin-gallery-list article div span { color: var(--muted); font-size: .85rem; }
+.leadership-admin .admin-gallery-list article button { justify-self: start; }
+.leadership-admin .leadership-editor :is(input, select, textarea) { max-width: 100%; }
+.leadership-admin .leadership-editor label { display: grid; min-width: 0; gap: 5px; }
+.leadership-admin .leadership-editor .check-field { display: flex; align-items: center; }
+.leadership-admin > section > .button { margin: 10px 0; }
+@media (max-width: 390px) {
+  .leadership-admin .admin-gallery-list article { grid-template-columns: 54px minmax(0, 1fr); padding: 12px; }
+  .leadership-admin .admin-gallery-list article img { width: 54px; height: 54px; }
+}

@@ -46,6 +46,28 @@ router.post("/appointments", requireRole("ADMIN"), asyncHandler(async (req, res)
   ok(res, result, "Responsibility assigned.");
 }));
 
+router.post("/appointments/:id/replace", requireRole("ADMIN"), asyncHandler(async (req, res) => {
+  const oldId = id.parse(req.params.id);
+  const { staffId } = z.object({ staffId: id }).strict().parse(req.body);
+  const result = await auditedMutation(prisma, { actorId: req.user.id, action: "academic.appointment_replaced", targetType: "academic_appointment" }, async (database) => {
+    const old = await database.academicAppointment.findUnique({ where: { id: oldId }, include: { department: true } });
+    if (!old?.isActive) throw Object.assign(new Error("This appointment is no longer current."), { statusCode: 409 });
+    if (old.staffId === staffId) throw Object.assign(new Error("Choose a different staff account."), { statusCode: 422 });
+    const next = await database.user.findUnique({ where: { id: staffId }, select: { id: true, name: true, role: true, isActive: true } });
+    if (!next?.isActive || next.role !== "STAFF" || (old.departmentId && !old.department?.isActive)) throw Object.assign(new Error("Select active staff and department records."), { statusCode: 422 });
+    await database.academicAppointment.update({ where: { id: oldId }, data: { isActive: false, endedAt: new Date() } });
+    await database.auditLog.create({ data: { actorId: req.user.id, action: "academic.appointment_ended", targetType: "academic_appointment", targetId: oldId } });
+    const replacement = await database.academicAppointment.create({ data: { staffId, responsibility: old.responsibility, departmentId: old.departmentId, assignedBy: req.user.id } });
+    if (old.responsibility === "HOD") {
+      // The old public biography belongs to the old person. Keep it archived, and prepare a blank private replacement.
+      await database.leadershipProfile.updateMany({ where: { appointmentId: oldId }, data: { isPublished: false } });
+      await database.leadershipProfile.create({ data: { group: "Departmental HODs", name: next.name, role: `HOD, ${old.department.name}`, summary: "", appointmentId: replacement.id, isPublished: false } });
+    }
+    return replacement;
+  }, { isolationLevel: "Serializable", maxWait: 10000, timeout: 25000 });
+  ok(res, result, "Responsibility transferred. Previous records are retained.");
+}));
+
 router.delete("/appointments/:id", requireRole("ADMIN"), asyncHandler(async (req, res) => {
   const appointmentId = id.parse(req.params.id);
   const result = await auditedMutation(prisma, { actorId: req.user.id, action: "academic.appointment_ended", targetType: "academic_appointment", targetId: appointmentId },

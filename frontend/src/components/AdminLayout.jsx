@@ -20,6 +20,7 @@ const items = [
   ["News", "/admin/news", Newspaper],
   ["Events", "/admin/events", LayoutDashboard],
   ["Gallery", "/admin/gallery", Images],
+  ["Leadership", "/admin/leadership", Users],
   ["Messages", "/admin/messages", MessageSquare],
   ["Settings", "/admin/settings", Settings],
   ["Roles", "/admin/roles", Users],

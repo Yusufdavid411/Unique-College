@@ -26,6 +26,7 @@ import AdminDashboard from "./pages/admin/AdminDashboard.jsx";
 import AdminApplications from "./pages/admin/AdminApplications.jsx";
 import AdminNews from "./pages/admin/AdminNews.jsx";
 import AdminGallery from "./pages/admin/AdminGallery.jsx";
+import AdminLeadership from "./pages/admin/AdminLeadership.jsx";
 import AdminMessages from "./pages/admin/AdminMessages.jsx";
 import AdminSettings from "./pages/admin/AdminSettings.jsx";
 import AdminRoles from "./pages/admin/AdminRoles.jsx";
@@ -180,6 +181,7 @@ export default function App() {
         <Route path="screening" element={<AdminScreening />} />
         <Route path="news" element={<AdminNews />} />
         <Route path="gallery" element={<AdminGallery />} />
+        <Route path="leadership" element={<AdminLeadership />} />
         <Route path="messages" element={<AdminMessages />} />
         <Route path="settings" element={<AdminSettings />} />
         <Route path="roles" element={<AdminRoles />} />
