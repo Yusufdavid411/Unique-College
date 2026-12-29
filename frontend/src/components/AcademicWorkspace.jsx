@@ -19,6 +19,7 @@ export default function AcademicWorkspace() {
   const [loading, setLoading] = useState(false);
   const [revision, setRevision] = useState(0);
   const [responsibility, setResponsibility] = useState("HOD");
+  const missingAcademicRecords = options ? [["departments","departments"],["programmes","programmes"],["sessions","academic sessions"],["levels","levels"]].filter(([key])=>!options[key]?.some(item=>item.isActive)).map(([,label])=>label) : [];
   const canManage = admin || options?.appointments.some((item) => item.isActive && item.responsibility === "HOD" && item.departmentId === filter.departmentId);
   useEffect(() => {
     const controller = new AbortController();
@@ -103,6 +104,7 @@ export default function AcademicWorkspace() {
         {!options.appointments.some((item) => item.isActive) && <p>No responsibilities assigned.</p>}
       </section>
       <section className="form-panel"><h2>Department courses</h2>
+        {missingAcademicRecords.length>0 && <p role="status">{admin ? "Before adding departmental courses, configure active " : "Ask your administrator to configure active "} {missingAcademicRecords.join(", ")} {admin ? "in Academic setup above." : "in Academic setup."} No academic session, level or course is created automatically.</p>}
         <div className="student-field-grid">
           {[["departmentId", "Department", options.departments], ["sessionId", "Academic session", options.sessions], ["levelId", "Level", options.levels]].map(([key, label, items]) => <label key={key}>{label}<select value={filter[key]} disabled={busy} onChange={(event) => setFilter({ ...filter, [key]: event.target.value })}><option value="">Select {label.toLowerCase()}</option>{items.map((item) => <option value={item.id} key={item.id}>{item.name}{item.isActive ? "" : " (inactive)"}</option>)}</select></label>)}
         </div>
@@ -110,7 +112,7 @@ export default function AcademicWorkspace() {
           {canManage && <details><summary>Add course</summary><form className="student-form" onSubmit={addCourse}><fieldset className="student-field-grid" disabled={busy}>
             <label>Programme<select name="programmeId" required defaultValue=""><option value="">Select programme</option>{options.programmes.filter((item) => item.departmentId === filter.departmentId && item.isActive).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label>
             <label>Semester<select name="semester"><option value="1">First semester</option><option value="2">Second semester</option></select></label>
-            <label>Course code<input name="code" required maxLength={30} /></label>
+            <label>Official course code<input name="code" required maxLength={30} placeholder="e.g. CHS101" /></label>
             <label>Course title<input name="title" required minLength={2} maxLength={200} /></label>
             <label>Credit units<input name="creditUnits" type="number" required min={1} max={30} step={1} /></label>
             <label>Type<select name="category"><option value="CORE">Core</option><option value="ELECTIVE">Elective</option></select></label>

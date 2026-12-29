@@ -734,3 +734,54 @@ David confirmed the separate Academic setup → Academic responsibilities flow a
 Administrators may correct the name and login email of the **same** existing STAFF account directly from its Edit details card. The new PUT /users/:id is administrator-only, validates a unique email and optimistic account timestamp, audits the correction, keeps the original account ID, password, role, all memberships/appointments and history, and revokes existing sessions and password-recovery links. Users with only users.manage cannot edit a privileged staff member's login identity; changes to administrator accounts and arbitrary role/permission changes through this endpoint are rejected. For a change of office holder, create a separate login and use the existing formal appointment transfer; public biographies/photos remain managed under Leadership.
 
 Final dedicated PostgreSQL 16.16 loopback fixture with the existing migration chain: five focused backend tests passed, including the new identity/security integration and the existing staff creation/authentication/permissions flow. Real local Chromium admin login verified current role/department/position badges, unchanged two-field creation form, identity-only edit confirmation, unchanged academic appointments, and no horizontal document overflow at 320/390/1440 CSS pixels. Vite production build passed (existing chunk-size warning). No new migration, seeded real departments, real accounts, external emails, production database mutation or deployment.
+
+### Optional academic registry codes and default departments
+
+David confirmed the website's seven public Courses correspond to the school
+department defaults. The live public Courses page was reviewed by the parent
+task, matching both the tracked source catalogue and original public HOD
+titles. Additive migration `202612290030_default_public_departments` creates
+only missing, unambiguous departments:
+
+- Community Health Science (published CHEW abbreviation)
+- Pharmacy Department (optional code blank)
+- Medical Laboratory Science (published MLT abbreviation)
+- Health Information Management (published HIM abbreviation)
+- Public Health Science (optional code blank)
+- Health Promotion Science (optional code blank)
+- Artificial Intelligence in Healthcare System Management (optional code blank,
+  inactive because the public site says Effective Next Year)
+
+The migration checks normalized known name variants and possible overlaps before
+inserting. It preserves existing names, codes, IDs and enabled/disabled state,
+including related department/programme/student records. Known public abbreviations
+are used only if available; conflicting codes cause a hidden opaque identifier
+instead, not an overwrite. No staff, appointments, programmes, sessions, levels
+or actual courses are inferred or seeded. Admin may review existing published
+departments and explicitly add any unambiguous missing names after setup.
+
+Academic Setup now puts the name first and optional Code field after it (leave
+blank if not used). The server retains all manual codes, and allocates validated
+unique opaque identifiers for blank ones; these are hidden from the admin list.
+Legacy explicit code creation remains supported. Editable department, programme
+and level name/code fields use audited, version-checked updates and reject
+duplicate names/codes; clearing a code allocates an opaque internal identifier
+without rewriting immutable UUIDs, enrolments or course links. Existing
+enable/disable endpoints remain compatible. Official academic course codes
+remain required for course registration and documents. Empty department-course
+selectors explain that active programmes, official academic sessions and levels
+must first be configured by the school; no fabricated academic records.
+
+Verification: Prisma validate/generate passed and the full numbered migration
+chain including 030 applied to a new disposable localhost PostgreSQL database.
+All nine focused backend/unit tests passed, including seven default names and
+known/blank codes, inactive planned department, idempotent migration replay with
+a disabled legacy Medical Laboratory Technology variant and preferred HIM code
+collision, automatic code collision retry, concurrent duplicate-name creation,
+stale-edit rejection, optional code clearing, exact UUID/course/student-enrolment
+preservation, active department rules, and previous staff/student/result
+workflows. Final Vite build passed with existing bundle-size warning. Real local
+admin Chromium checked default names and code visibility, create/edit/clear with
+optional Code, active department programme dropdown and empty-state guidance at
+320/390/1440 CSS pixels without document overflow. No production migration,
+real student, department, login or external deployment was changed.

@@ -412,6 +412,8 @@ model StudentProfile {
 model AcademicDepartment {
   id String @id @default(uuid())
   code String @unique
+  codeGenerated Boolean @default(false)
+  revision Int @default(0)
   name String
   isActive Boolean @default(true)
   programmes AcademicProgramme[]
@@ -426,6 +428,8 @@ model AcademicDepartment {
 model AcademicProgramme {
   id String @id @default(uuid())
   code String @unique
+  codeGenerated Boolean @default(false)
+  revision Int @default(0)
   name String
   departmentId String
   isActive Boolean @default(true)
@@ -458,6 +462,8 @@ model AcademicSession {
 model AcademicLevel {
   id String @id @default(uuid())
   code String @unique
+  codeGenerated Boolean @default(false)
+  revision Int @default(0)
   name String
   isActive Boolean @default(true)
   enrolments StudentEnrolment[]
