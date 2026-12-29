@@ -101,6 +101,8 @@ model User {
   roleAssignments UserRoleAssignment[]
   academicAppointments AcademicAppointment[]
   teachingAssignments TeachingAssignment[]
+  departmentMemberships DepartmentStaffMembership[]
+  departmentStaffNotices DepartmentStaffNotice[]
 
   @@map("users")
 }
@@ -413,6 +415,8 @@ model AcademicDepartment {
   isActive Boolean @default(true)
   programmes AcademicProgramme[]
   appointments AcademicAppointment[]
+  staffMemberships DepartmentStaffMembership[]
+  staffNotices DepartmentStaffNotice[]
   courses AcademicCourse[]
   @@map("academic_departments")
 }
@@ -1000,4 +1004,37 @@ model HostelAllocation {
   @@index([studentId, endedAt])
   @@index([enrolmentId])
   @@map("hostel_allocations")
+}
+
+
+model DepartmentStaffMembership {
+  id String @id @default(uuid())
+  departmentId String
+  staffId String
+  position String
+  assignedBy String
+  assignedAt DateTime @default(now())
+  endedAt DateTime?
+  endedBy String?
+  department AcademicDepartment @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  staff User @relation(fields: [staffId], references: [id], onDelete: Restrict)
+  @@index([departmentId, endedAt])
+  @@index([staffId, endedAt])
+  @@map("department_staff_memberships")
+}
+
+model DepartmentStaffNotice {
+  id String @id @default(uuid())
+  departmentId String
+  senderId String
+  senderName String
+  title String
+  body String
+  timetableFrom String?
+  timetableThrough String?
+  createdAt DateTime @default(now())
+  department AcademicDepartment @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  sender User @relation(fields: [senderId], references: [id], onDelete: Restrict)
+  @@index([departmentId, createdAt])
+  @@map("department_staff_notices")
 }

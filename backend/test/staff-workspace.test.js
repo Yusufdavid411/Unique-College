@@ -28,6 +28,9 @@ test("staff navigation follows the role-specific database capability record", ()
   assert.equal(registrar.screening,true);
   assert.equal(registrar.teaching,false);
   assert.equal(registrar.finance,false);
+  const member = staffCapabilities(record({departmentStaff:true,departmentTimetable:true}));
+  assert.equal(member.departmentStaff,true); assert.equal(member.departmentTimetable,true);
+  assert.equal(member.departmentStudents,false); assert.equal(member.teaching,false); assert.equal(member.finance,false);
   const noAccess = staffCapabilities(null);
   assert.ok(Object.values(noAccess).every((value)=>!value));
 });

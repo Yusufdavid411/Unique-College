@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, Outlet } from "react-router-dom";
-import { CalendarDays, ChartNoAxesCombined, Wallet, BookOpen, ClipboardCheck, FileCheck2, GraduationCap, Bell, LayoutDashboard, Users, Settings, UserRound } from "lucide-react";
+import { CalendarDays, MessageSquare, ChartNoAxesCombined, Wallet, BookOpen, ClipboardCheck, FileCheck2, GraduationCap, Bell, LayoutDashboard, Users, Settings, UserRound } from "lucide-react";
 import ChangePassword from "../../components/ChangePassword.jsx";
 import PortalShell from "../../components/PortalShell.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
@@ -14,7 +14,9 @@ function staffLinks(record) {
   return [
     ["Dashboard", "/staff", LayoutDashboard],
     ...(access.academic ? [["Academic workspace", "/staff/academic", BookOpen]] : []),
-    ...(access.teaching ? [["Teaching & attendance", "/staff/teaching", ClipboardCheck], ["Timetable", "/staff/timetable", CalendarDays]] : []),
+    ...(access.teaching ? [["Teaching & attendance", "/staff/teaching", ClipboardCheck]] : []),
+    ...((access.teaching || access.departmentTimetable) ? [["Timetable", "/staff/timetable", CalendarDays]] : []),
+    ...(access.departmentStaff ? [["Department notices", "/staff/departments", MessageSquare]] : []),
     ...(access.departmentStudents ? [["Department students", "/staff/department-students", Users], ["Programme completion", "/staff/completion", GraduationCap]] : []),
     ...(access.reporting ? [["Academic reports", "/staff/reporting", ChartNoAxesCombined]] : []),
     ...(access.advising ? [["My students", "/staff/students", Users]] : []),
@@ -43,6 +45,7 @@ export function StaffDashboard() {
   return <><header className="admin-header"><span className="eyebrow">Staff workspace</span><h1>Welcome, {user.name}</h1><p>{roles.join(" · ") || "Your administrator controls your roles and academic appointments."}</p></header>
     <section className="student-card"><h2>Your responsibilities</h2>{loading && !record ? <p role="status">Loading your workspace…</p> : !record ? <><p>{error || "Your workspace could not be loaded."}</p><button className="button" onClick={()=>refresh()}>Try again</button></> : <>
       {record.appointments?.map((appointment)=> <p key={appointment.responsibility + (appointment.department?.id || "global")}><strong>{appointmentLabels[appointment.responsibility] || appointment.responsibility}</strong> · {appointment.department?.name || "School-wide"}</p>)}
+      {record.departments?.length > 0 && <p><strong>Departments:</strong> {record.departments.map(d=>d.position ? d.name + " (" + d.position + ")" : d.name).join(" · ")}</p>}
       {access.teaching && <p><strong>{record.teachingCount}</strong> active course {record.teachingCount===1?"assignment":"assignments"}</p>}
       {access.advising && <p><strong>{record.studentCount}</strong> active student-session {record.studentCount===1?"assignment":"assignments"}</p>}
       {!links.length && <p>No operational responsibilities have been assigned. Contact the school administrator if you need access.</p>}
@@ -57,7 +60,9 @@ export function StaffSettings() {
 }
 
 export function StaffProfile() {
-  const { user } = useAuth();
+  const { user: loginUser } = useAuth();
+  const { record } = useStaffWorkspace();
+  const user = record?.user || loginUser;
   return <><header className="admin-header"><span className="eyebrow">My account</span><h1>Profile & access</h1><p>Your administrator manages your institutional responsibilities.</p></header><section className="student-card"><dl className="student-definition-grid"><div><dt>Name</dt><dd>{user.name}</dd></div><div><dt>Login email</dt><dd>{user.email}</dd></div><div><dt>Assigned roles</dt><dd>{user.assignedRoles?.join(", ") || "Not assigned"}</dd></div></dl></section><details className="student-card"><summary>My permissions</summary>{user.permissions.length ? <ul>{user.permissions.map((permission) => <li key={permission}>{permission === "advisees.read" ? "View assigned students" : permission.replaceAll(".", " · ")}</li>)}</ul> : <p>No additional permissions assigned.</p>}</details></>;
 }
 

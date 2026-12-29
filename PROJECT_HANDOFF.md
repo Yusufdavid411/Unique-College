@@ -646,3 +646,31 @@ Before academic release (separate from already-live public navigation):
 - Admin gallery requires an explicit album/category, suggests existing categories, and reports publication status. Public Gallery groups photos by album and supports filtering; the pre-existing official campus images remain available when new photos are uploaded. News and Gallery show their actual published image; an unavailable image shows an honest placeholder rather than unrelated campus/admissions artwork. News, events and gallery remain separate guarded APIs; public listings exclude drafts. Events and news save notices identify the publication destination.
 - Admin Academic setup now includes **Public programme catalogue (website Courses)**. It preserves all seven existing programme descriptions/durations/requirements (the earlier static website records), uses an audited versioned SiteSetting with a dedicated content-permission API, and allows administrators to add, edit, publish or unpublish programmes. Generic settings mutation cannot bypass that API. Course listings, homepage programme cards/counts and applicant selectors load the published catalogue. Existing admission selections are retained; new applications choose a published programme explicitly. This is public information, not a change to internal academic programme registration, fee schedules, enrolments or admission validation. No new academic policy or course details were invented.
 - A dedicated new HTTP integration ran against a fresh disposable local PostgreSQL 16.16 database with all 25 existing migrations, loopback API, local synthetic file uploads and test identities. Four focused tests passed (multipart content publication/album changes/actual image download bytes, draft and access restrictions, news/events separation, programme revision/publish/unpublish, file access/signature tests). Vite production build passed (existing bundle-size warning). Headless Chromium tests exercised actual admin login, upload/category selection and filtering, forced image failure without image substitution, news/event publish destinations, public programme add/display, and the public Gallery/Courses/News/Events at 390px and 320px without horizontal overflow. No production account, upload, database mutation, deployment or physical-device test was performed.
+
+### Department staff and notices continuation (29 December 2026)
+
+Implemented explicit admin-managed department staff membership under Staff
+accounts, with separately editable job positions and audited end/replacement
+transactions. Staff retain their own login identity. Academic setup controls
+HOD appointments; Roles controls actual permissions. Current active HODs see
+their own department team and can post private notices with shared timetable
+date ranges; staff membership and existing course/appointment scopes determine
+read access. Explicit membership grants department timetable reading only.
+Existing teaching/attendance and student/department-level boundaries remain.
+HOD teaching assignment choices are now restricted to their own department
+team, with administrator authority retained for independent cross-department
+teaching assignments. No notices are published externally. See
+[staff portal workflow](docs/STAFF_PORTAL.md).
+
+Additive migration `202612290028_staff_departments` adds membership history and
+department-scoped notices; real data is not seeded. Prisma validate/generate and
+all 26 migrations applied to a new disposable localhost PostgreSQL database.
+Five focused backend integration/navigation tests passed covering individual staff
+login, role edit on same token, department position edit, scope enforcement,
+HOD replacement, private notice history, timetable read/management separation,
+and existing attendance/timetable and staff responsibilities. Final Vite build passed with the existing bundle-size warning. Real local API
+Chromium smoke passed for individual admin and staff login, admin assignment
+and role-position edit, HOD notice with timetable range link, read-only member
+notice/timetable, and no document horizontal overflow at 320/390/1440 CSS
+pixels. Tests used synthetic records, not the live website or physical devices. No production DB, accounts,
+notifications, deployment, actual student data, or external email were changed.

@@ -6,6 +6,7 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import { ok } from "../utils/apiResponse.js";
 import { auditedMutation } from "../services/audit.js";
 import { fail, uuid } from "../services/academicFlow.js";
+import { departmentStaffAccess, departmentTeam } from "../services/departmentStaff.js";
 import { attendanceStatuses, courseIsActive, canManageTeaching, canReadTeaching, approvedRosterWhere, validateAttendance, validateHeldAt } from "../services/teachingAttendance.js";
 
 const router = Router();
@@ -35,7 +36,18 @@ router.get("/workspace", staff, asyncHandler(async (req, res) => {
     include: { ...includes, teachingAssignments: { where: { isActive: true }, include: { staff: { select: staffSelect } } } },
     orderBy: [{ session: { startsAt: "desc" } }, { code: "asc" }], take: 500
   });
-  const staffList = admin || managed.length ? await prisma.user.findMany({ where: { role: "STAFF", isActive: true }, select: staffSelect, orderBy: { name: "asc" }, take: 1000 }) : [];
+  const staffList = admin ? await prisma.user.findMany({ where: { role: "STAFF", isActive: true }, select: staffSelect, orderBy: { name: "asc" }, take: 1000 }) : [];
+  if (!admin) {
+    const scopedStaff = new Map();
+    for (const departmentId of managed) {
+      for (const member of await departmentTeam(prisma, departmentId)) {
+        const record = scopedStaff.get(member.id) || { id: member.id, name: member.name, isActive: true, departmentIds: [] };
+        record.departmentIds.push(departmentId);
+        scopedStaff.set(member.id, record);
+      }
+    }
+    staffList.push(...[...scopedStaff.values()].sort((a,b) => a.name.localeCompare(b.name)));
+  }
   ok(res, { courses: courses.map((course) => {
     const canManage = admin || managed.includes(course.departmentId);
     return { ...course, canManage, canRecord: courseIsActive(course),
@@ -48,8 +60,11 @@ router.post("/courses/:id/assignments", staff, asyncHandler(async (req, res) => 
   ok(res, await auditedMutation(prisma, { actorId: req.user.id, action: "teaching.assigned", targetType: "teaching_assignment" }, async (db) => {
     const course = await courseFor(db, req.user, courseId, true);
     if (!courseIsActive(course)) throw fail("Publish the course and activate its academic records first.", 422);
-    const lecturer = await db.user.findUnique({ where: { id: staffId }, select: { role: true, isActive: true } });
+    const lecturer = await db.user.findUnique({ where: { id: staffId }, select: { id: true, role: true, isActive: true } });
     if (!lecturer?.isActive || lecturer.role !== "STAFF") throw fail("Select an active staff account.", 422);
+    if (req.user.role !== "ADMIN" && !(await departmentStaffAccess(db, lecturer)).some(d => d.id === course.departmentId)) {
+      throw fail("The selected staff account is not assigned to this department. Ask the administrator to assign it first.", 403);
+    }
     const existing = await db.teachingAssignment.findUnique({ where: { courseId_staffId: { courseId, staffId } } });
     if (existing?.isActive) throw fail("This lecturer is already assigned.");
     return existing ? db.teachingAssignment.update({ where: { id: existing.id }, data: { isActive: true, endedAt: null, assignedBy: req.user.id, assignedAt: new Date() } })

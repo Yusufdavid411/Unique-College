@@ -40,6 +40,7 @@ import ChangePassword from "./components/ChangePassword.jsx";
 import { RecoveryScreen } from "./components/AppErrorBoundary.jsx";
 import { canonicalPortalHref, portalPath, portalScope } from "./api/portalLinks.js";
 
+const DepartmentStaffWorkspace = lazy(() => import("./components/DepartmentStaffWorkspace.jsx"));
 const DepartmentStudents = lazy(() => import("./components/DepartmentStudents.jsx"));
 const SchoolFeeWorkspace = lazy(() => import("./components/SchoolFeeWorkspace.jsx"));
 const StudentFees = lazy(() => import("./pages/student/StudentFees.jsx"));
@@ -153,6 +154,7 @@ export default function App() {
           <Route path="completion" element={<CompletionWorkspace />} />
           <Route path="teaching" element={<TeachingWorkspace />} />
           <Route path="department-students" element={<DepartmentStudents />} />
+          <Route path="departments" element={<DepartmentStaffWorkspace />} />
           <Route path="timetable" element={<TimetableWorkspace />} />
           <Route path="fees" element={<SchoolFeeWorkspace />} />
           <Route path="reporting" element={<InstitutionalReports />} />

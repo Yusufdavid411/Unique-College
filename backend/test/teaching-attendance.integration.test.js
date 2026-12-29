@@ -34,6 +34,7 @@ test("assigned teaching staff record an exact class roster; other staff and stud
     session = await prisma.academicSession.create({ data: { name: marker, startsAt: new Date(Date.now() - 86400000), endsAt: new Date(Date.now() + 86400000) } });
     level = await prisma.academicLevel.create({ data: { code: marker, name: "Test level" } });
     await prisma.academicAppointment.create({ data: { staffId: hod.id, departmentId: department.id, responsibility: "HOD", assignedBy: admin.id } });
+    await prisma.departmentStaffMembership.create({ data: { departmentId: department.id, staffId: lecturer.id, position: "Lecturer", assignedBy: admin.id } });
     course = await prisma.academicCourse.create({ data: { departmentId: department.id, programmeId: programme.id, sessionId: session.id, levelId: level.id, semester: 1, code: "TEST101", title: "Test teaching", creditUnits: 2, category: "CORE", published: true, createdBy: admin.id } });
     for (const user of [student, other]) {
       const application = await prisma.application.create({ data: { applicantId: user.id, fullName: user.name, email: user.email, phoneNumber: "08000000000", status: "ADMITTED", studentNumber: marker + user.name } }); apps.push(application.id);
@@ -113,6 +114,7 @@ test("assigned teaching staff record an exact class roster; other staff and stud
     await prisma.studentEnrolment.deleteMany({ where: { id: { in: enrolments } } });
     await prisma.studentProfile.deleteMany({ where: { id: { in: profiles } } });
     await prisma.application.deleteMany({ where: { id: { in: apps } } });
+    if (department) await prisma.departmentStaffMembership.deleteMany({ where: { departmentId: department.id } });
     if (department) await prisma.academicAppointment.deleteMany({ where: { departmentId: department.id } });
     if (programme) await prisma.academicProgramme.delete({ where: { id: programme.id } });
     if (department) await prisma.academicDepartment.delete({ where: { id: department.id } });

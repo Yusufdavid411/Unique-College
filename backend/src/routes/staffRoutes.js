@@ -7,20 +7,22 @@ import { ok } from "../utils/apiResponse.js";
 import { toPublicUser } from "../services/authService.js";
 import { assignedStudentScope, staffEnrolmentSelection } from "../services/staffRecords.js";
 import { hasPermission } from "../services/permissions.js";
+import { departmentStaffAccess } from "../services/departmentStaff.js";
 
 const router = Router();
 router.use(requireAuth, requireRole("STAFF"), (req, res, next) => { res.set("Cache-Control", "no-store"); next(); });
 router.get("/me", asyncHandler(async (req, res) => {
   const canAdvise = hasPermission(req.user, "advisees.read");
-  const [studentCount, appointments, teachingCount] = await Promise.all([
+  const [studentCount, appointments, teachingCount, departments] = await Promise.all([
     canAdvise ? prisma.staffStudentAssignment.count({ where: assignedStudentScope(req.user.id) }) : 0,
     prisma.academicAppointment.findMany({ where: { staffId: req.user.id, isActive: true, OR: [{ responsibility: "GENERAL_EXAM_OFFICER", departmentId: null }, { department: { isActive: true } }] },
       select: { responsibility: true, department: { select: { id: true, name: true } } } }),
-    prisma.teachingAssignment.count({ where: { staffId: req.user.id, isActive: true, course: { published: true, department: { isActive: true }, programme: { isActive: true }, session: { isActive: true }, level: { isActive: true } } } })
+    prisma.teachingAssignment.count({ where: { staffId: req.user.id, isActive: true, course: { published: true, department: { isActive: true }, programme: { isActive: true }, session: { isActive: true }, level: { isActive: true } } } }),
+    departmentStaffAccess(prisma, req.user)
   ]);
   const departmentHead = appointments.some((item) => item.responsibility === "HOD");
-  ok(res, { user: toPublicUser(req.user), studentCount, teachingCount, appointments,
-    capabilities: { academic: appointments.length > 0, teaching: departmentHead || teachingCount > 0, departmentStudents: departmentHead, advising: canAdvise } });
+  ok(res, { user: toPublicUser(req.user), studentCount, teachingCount, appointments, departments,
+    capabilities: { academic: appointments.length > 0, teaching: departmentHead || teachingCount > 0, departmentStudents: departmentHead, departmentStaff: departments.length > 0, departmentTimetable: departments.some(d => d.member), advising: canAdvise } });
 }));
 router.get("/students", requirePermission("advisees.read"), asyncHandler(async (req, res) => {
   const { page } = z.object({ page: z.coerce.number().int().min(1).max(10000).default(1) }).parse(req.query);

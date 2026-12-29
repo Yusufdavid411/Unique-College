@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, apiErrorMessage } from "../api/client.js";
+import { useAuth } from "../context/AuthContext.jsx";
 import { useConfirmation } from "../context/ConfirmationContext.jsx";
 import { ErrorToast } from "./ToastNotifications.jsx";
 import { notify } from "../api/notifications.js";
@@ -11,6 +12,7 @@ const lagosNow = () => new Date(Date.now() + 3600000).toISOString().slice(0, 16)
 
 export default function TeachingWorkspace() {
   const confirm = useConfirmation();
+  const { user } = useAuth();
   const [workspace, setWorkspace] = useState(null);
   const [courseId, setCourseId] = useState("");
   const [register, setRegister] = useState(null);
@@ -62,12 +64,12 @@ export default function TeachingWorkspace() {
     <header className="admin-header"><span className="eyebrow">Academic operations</span><h1>Teaching & attendance</h1><p>Assign lecturers to published courses and record class attendance using the approved course register.</p></header>
     <ErrorToast message={error} />
     {!workspace ? <section className="form-panel"><p>{error ? "Teaching workspace could not load." : "Loading teaching workspace…"}</p>{error && <button className="button secondary" onClick={() => setRevision((n) => n + 1)}>Retry</button>}</section> : <>
-      <section className="form-panel"><h2>Courses</h2>{workspace.courses.length === 0 ? <p>No courses are assigned to you. Contact the school administrator or HOD.</p> : <label>Select course<select value={courseId} disabled={busy} onChange={(event) => { setCourseId(event.target.value); setRegister(null); setError(""); }}><option value="">Choose a course</option>{workspace.courses.map((item) => <option key={item.id} value={item.id}>{item.code} · {item.title} · {item.programme.name} · {item.session.name} · Semester {item.semester}{item.published ? "" : " (draft)"}</option>)}</select></label>}</section>
+      <section className="form-panel"><h2>Courses</h2>{workspace.courses.length === 0 ? <p>No courses are assigned to you. Contact the school administrator or HOD.</p> : <label>Select course<select value={courseId} disabled={busy} onChange={(event) => { setCourseId(event.target.value); setStaffId(""); setRegister(null); setError(""); }}><option value="">Choose a course</option>{workspace.courses.map((item) => <option key={item.id} value={item.id}>{item.code} · {item.title} · {item.programme.name} · {item.session.name} · Semester {item.semester}{item.published ? "" : " (draft)"}</option>)}</select></label>}</section>
       {course && <>
         <section className="form-panel"><h2>{course.code} · {course.title}</h2><p>{course.department.name} · {course.level.name} · {course.session.name}</p>
           <h3>Teaching assignments</h3>
           {course.canManage && course.canRecord && <form className="student-form" onSubmit={(event) => { event.preventDefault(); mutate("POST", "/teaching/courses/" + courseId + "/assignments", { staffId }, "Lecturer assigned"); }}>
-            <fieldset className="student-field-grid" disabled={busy}><label>Lecturer<select required value={staffId} onChange={(event) => setStaffId(event.target.value)}><option value="">Select active staff</option>{workspace.staff.filter((item) => !course.teachingAssignments.some((assignment) => assignment.staffId === item.id)).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label></fieldset><div><button className="button primary" disabled={busy || !staffId}>Assign lecturer</button></div>
+            <fieldset className="student-field-grid" disabled={busy}><label>Lecturer<select required value={staffId} onChange={(event) => setStaffId(event.target.value)}><option value="">Select active staff</option>{workspace.staff.filter((item) => (user.role === "ADMIN" || item.departmentIds?.includes(course.departmentId)) && !course.teachingAssignments.some((assignment) => assignment.staffId === item.id)).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label></fieldset><div><button className="button primary" disabled={busy || !staffId}>Assign lecturer</button></div>
           </form>}
           <div className="admin-list">{course.teachingAssignments.map((item) => <article key={item.id} className="admin-list-item"><div><strong>{item.staff.name}</strong><span>{item.staff.isActive ? "Assigned lecturer" : "Staff account inactive"}</span></div>{course.canManage && <button className="button secondary" disabled={busy} onClick={async () => { if (await confirm({ title: "End teaching assignment?", message: "This lecturer loses course-register access, and future classes on their timetable are cancelled. Existing attendance history is kept.", confirmLabel: "End assignment", danger: true })) mutate("DELETE", "/teaching/courses/" + courseId + "/assignments/" + item.id, undefined, "Assignment ended"); }}>End assignment</button>}</article>)}</div>
           {!course.teachingAssignments.length && <p>No active teaching assignments.</p>}

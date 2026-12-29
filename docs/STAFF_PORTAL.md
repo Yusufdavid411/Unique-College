@@ -38,3 +38,40 @@ Apply `202611030016_staff_foundation`, generate Prisma Client, and deploy. Attac
 Configure API `CLIENT_URL` to include the staff origin if overriding defaults. This list is configuration-sensitive; changing source defaults alone does not alter an existing environment override. No live user is promoted, admitted, assigned or given new permissions by this migration. Never invent student credentials to bypass admission checks.
 
 For student testing use `https://portal.uniquecollegekwali.com/` with an account already granted final admission. Its applicant email/password are preserved, with a required first student password change. Payment verification or application acceptance alone does not create student access.
+
+## Department teams and private notices (29 December 2026 candidate)
+
+Administration → Staff accounts → Department staff & notices: choose an actual
+active Academic setup department and an existing active staff account. Assign
+a descriptive job position (e.g. Lecturer), edit that position, or end the
+membership. A position label does not grant officer/registry/finance access.
+Only an administrator creates and changes these memberships. Editing a position
+ends the old record and creates the new one in the same audited transaction;
+staff keep their individual logins and department history.
+
+Use Roles and permissions to edit actual authorizations and assign or revoke
+roles, and Academic setup to appoint the department's current HOD or examination
+officer. These are intentionally independent of the job position label.
+HOD course assignment choices now use the department's active explicit members,
+current officers and published-course lecturers; the API rejects unrelated
+staff even if a request bypasses the user interface. Administrators can explicitly
+assign cross-department lecturers. No existing course assignment is deleted.
+
+Staff Portal → Department notices: users with an active membership, current
+department officer appointment or published-course teaching assignment can
+select the corresponding department and read its institutional notices. Its
+current HOD (or an administrator) can view the team names and positions and
+post a plain-text staff notice with an optional date-range link to the live
+department timetable. Notices are portal-only; no external messages or public or
+student announcements. Ordinary members cannot post, see private staff contact
+details or gain student, result, admission or finance access. Explicit department
+membership permits viewing the department timetable, but does not grant scheduling
+authority; regular teaching assignments continue to authorize their own classes.
+Appointment and membership changes take effect on the next API request. A new HOD
+sees existing department notices with original author names, academic history and
+the current team; the former HOD loses management rights, but any separately
+authorized current staff/teaching membership remains.
+
+Use this additive migration, `202612290028_staff_departments`, only after the
+approved academic migration chain. No staff, assignments, notices or school data
+are seeded. No parents, mailboxes or external notifications are created.

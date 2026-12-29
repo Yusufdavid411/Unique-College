@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { api, apiErrorMessage } from "../api/client.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useConfirmation } from "../context/ConfirmationContext.jsx";
@@ -19,7 +20,13 @@ export default function TimetableWorkspace() {
   const { user } = useAuth();
   const student = user.role === "STUDENT";
   const confirm = useConfirmation();
-  const [range, setRange] = useState(() => ({ from: lagosDate(), to: addDays(lagosDate(), 6) }));
+  const [searchParams] = useSearchParams();
+  const sharedDepartment = searchParams.get("department");
+  const [range, setRange] = useState(() => {
+    const from = searchParams.get("from"), to = searchParams.get("through");
+    const valid = value => Boolean(value && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(+new Date(value)));
+    return valid(from) && valid(to) && from <= to && (+new Date(to) - +new Date(from)) < 366 * dayMs ? { from, to } : { from: lagosDate(), to: addDays(lagosDate(), 6) };
+  });
   const [workspace, setWorkspace] = useState(null);
   const editorRef = useRef(null);
   const [form, setForm] = useState(blank);
@@ -36,12 +43,12 @@ export default function TimetableWorkspace() {
     const controller = new AbortController();
     setWorkspace(null); setError("");
     if (rangeValid) {
-      api.get("/timetable/workspace", { params: { from: toLagosIso(range.from + "T00:00"), to: toLagosIso(addDays(range.to, 1) + "T00:00") }, signal: controller.signal })
+      api.get("/timetable/workspace", { params: { from: toLagosIso(range.from + "T00:00"), to: toLagosIso(addDays(range.to, 1) + "T00:00"), ...(sharedDepartment && !student ? { departmentId: sharedDepartment } : {}) }, signal: controller.signal })
         .then(({ data }) => { if (!controller.signal.aborted) setWorkspace(data.data); })
         .catch((failure) => { if (!controller.signal.aborted) setError(apiErrorMessage(failure)); });
     }
     return () => controller.abort();
-  }, [range.from, range.to, rangeValid, revision]);
+  }, [range.from, range.to, rangeValid, revision, sharedDepartment, student]);
 
   useEffect(() => {
     if (editing && editorRef.current) {
@@ -87,7 +94,7 @@ export default function TimetableWorkspace() {
     <header className={student ? "student-page-heading" : "admin-header"}>
       <span className="eyebrow">Academic timetable</span>
       <h1>{student ? "My timetable" : "Teaching timetable"}</h1>
-      <p>{student ? "Scheduled classes for your approved courses, based on your confirmed academic assignment." : "View your assigned classes or manage your department’s schedule, where authorised."} All times are in Nigeria.</p>
+      <p>{student ? "Scheduled classes for your approved courses, based on your confirmed academic assignment." : "View your assigned classes and department schedule, where authorised."} All times are in Nigeria.</p>
     </header>
     <ErrorToast message={error} />
     <section className="student-card">

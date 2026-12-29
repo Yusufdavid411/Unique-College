@@ -99,6 +99,7 @@ test("timetable maps each actor to its own academic scope; collisions, stale wri
     assert.equal(after.meetings.find((m) => m.id===a.id).status, "CANCELLED");
     assert.equal((await success(await call(workspace, lectA))).meetings.some((m) => m.id === a.id), false);
     assert.ok(await prisma.auditLog.count({ where:{ targetId:a.id, action:"timetable.cancelled_assignment_ended" } }));
+    await prisma.departmentStaffMembership.create({ data: { departmentId: deptA.id, staffId: lectA.id, position: "Lecturer", assignedBy: admin.id } });
     await success(await call("/teaching/courses/"+cA.id+"/assignments", hodA, "POST", { staffId:lectA.id }));
     assert.equal((await success(await call(workspace, student))).meetings.find((m) => m.id===a.id).status, "CANCELLED");
   } finally {
@@ -110,6 +111,7 @@ test("timetable maps each actor to its own academic scope; collisions, stale wri
     await prisma.studentEnrolment.deleteMany({ where:{ id:{ in:enrolments } } });
     await prisma.studentProfile.deleteMany({ where:{ id:{ in:profiles } } });
     await prisma.application.deleteMany({ where:{ id:{ in:apps } } });
+    await prisma.departmentStaffMembership.deleteMany({ where: { departmentId: { in: departments } } });
     await prisma.academicAppointment.deleteMany({ where:{ departmentId:{ in:departments } } });
     await prisma.academicProgramme.deleteMany({ where:{ id:{ in:programmes } } });
     await prisma.academicDepartment.deleteMany({ where:{ id:{ in:departments } } });

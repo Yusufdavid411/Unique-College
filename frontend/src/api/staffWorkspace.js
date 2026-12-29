@@ -6,6 +6,8 @@ export function staffCapabilities(record) {
     academic: Boolean(capabilities.academic),
     teaching: Boolean(capabilities.teaching),
     departmentStudents: Boolean(capabilities.departmentStudents),
+    departmentStaff: Boolean(capabilities.departmentStaff),
+    departmentTimetable: Boolean(capabilities.departmentTimetable),
     advising: Boolean(capabilities.advising && permissions.has("advisees.read")),
     admissions: permissions.has("applications.read"),
     screening: permissions.has("applications.read") && permissions.has("applications.review"),

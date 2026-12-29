@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, apiErrorMessage } from "../../api/client.js";
 import { SendPasswordReset } from "../../components/PasswordRecovery.jsx";
 import StaffAssignments from "../../components/StaffAssignments.jsx";
+import DepartmentStaffWorkspace from "../../components/DepartmentStaffWorkspace.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 import AdminDirectorySearch from "../../components/AdminDirectorySearch.jsx";
 
@@ -56,6 +57,7 @@ export default function AdminUsers() {
         <nav className="portal-form-actions" aria-label="Staff account pages"><button type="button" disabled={busy || loading || page === 1} onClick={() => setPage((value) => value - 1)}>Previous</button><span>Page {page}</span><button type="button" disabled={busy || loading || page * 25 >= result.total} onClick={() => setPage((value) => value + 1)}>Next</button></nav>
       </section>
       <SendPasswordReset />
+      {user?.role === "ADMIN" && <DepartmentStaffWorkspace embedded />}
       {(user?.role === "ADMIN" || user?.permissions?.includes("staff.assignments.manage")) && <StaffAssignments />}
     </div>
   </div>;

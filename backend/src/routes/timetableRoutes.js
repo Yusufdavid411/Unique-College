@@ -6,6 +6,7 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import { ok } from "../utils/apiResponse.js";
 import { auditedMutation } from "../services/audit.js";
 import { fail, uuid, checkVersion } from "../services/academicFlow.js";
+import { activeMemberDepartmentIds } from "../services/departmentStaff.js";
 import { canManageTeaching } from "../services/teachingAttendance.js";
 import { timetableCourseInclude, activeCourseWhere, venueDetails, meetingInterval, readInterval, conflictWhere, assignmentAvailable, studentTimetableCourseIds, managedTimetableDepartments } from "../services/timetable.js";
 
@@ -14,7 +15,7 @@ router.use(requireAuth, (req, res, next) => { res.set("Cache-Control", "no-store
 const txOptions = { isolationLevel: "Serializable", maxWait: 10000, timeout: 25000 };
 const roles = requireRole("ADMIN", "STAFF", "STUDENT"), managerRoles = requireRole("ADMIN", "STAFF");
 const dateTime = z.string().datetime({ offset: true });
-const interval = z.object({ from: dateTime, to: dateTime }).strict();
+const interval = z.object({ from: dateTime, to: dateTime, departmentId: uuid.optional() }).strict();
 const meetingData = z.object({ assignmentId: uuid, startsAt: dateTime, endsAt: dateTime, venue: z.string().min(1).max(120) }).strict();
 const updateData = meetingData.extend({ version: dateTime }).strict();
 const cancellation = z.object({ reason: z.string().trim().min(3).max(250), version: dateTime }).strict();
@@ -57,16 +58,18 @@ async function editableMeeting(db, user, id, version) {
 }
 
 router.get("/workspace", roles, asyncHandler(async (req, res) => {
-  const { from, to } = interval.parse(req.query);
+  const { from, to, departmentId } = interval.parse(req.query);
   const range = readInterval(from, to);
   const user = req.user, admin = user.role === "ADMIN";
   const departments = await managedTimetableDepartments(prisma, user);
   const manager = admin || departments.length > 0;
+  const memberDepartments = await activeMemberDepartmentIds(prisma, user);
+  const readableDepartments = [...new Set([...departments, ...memberDepartments])];
   const scope = admin ? {} : user.role === "STUDENT"
     ? { assignment: { courseId: { in: await studentTimetableCourseIds(prisma, user.id) } } }
-    : { OR: [{ assignment: { course: { departmentId: { in: departments } } } }, { assignment: { staffId: user.id, isActive: true } }] };
+    : { OR: [{ assignment: { course: { departmentId: { in: readableDepartments } } } }, { assignment: { staffId: user.id, isActive: true } }] };
   const records = await prisma.timetableMeeting.findMany({
-    where: { ...range, ...scope }, include: meetingInclude, orderBy: [{ startsAt: "asc" }, { id: "asc" }], take: 1501
+    where: { ...range, ...scope, ...(departmentId ? { AND: [{ assignment: { course: { departmentId } } }] } : {}) }, include: meetingInclude, orderBy: [{ startsAt: "asc" }, { id: "asc" }], take: 1501
   });
   const options = !manager ? [] : await prisma.teachingAssignment.findMany({
     where: { isActive: true, staff: { role: "STAFF", isActive: true }, course: { ...activeCourseWhere, ...(admin ? {} : { departmentId: { in: departments } }) } },
