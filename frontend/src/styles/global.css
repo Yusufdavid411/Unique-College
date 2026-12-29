@@ -5257,3 +5257,7 @@ th {
 .weekly-table thead th { background:#eef4f7; }
 .weekly-table tbody th { min-width:115px; font-weight:600; }
 .weekly-table td .document-page-actions { display:flex; flex-wrap:wrap; gap:6px; }
+
+.student-login-simple .student-access-card { min-width: 0; width: 100%; }
+.student-login-logo { width: 64px; height: 64px; object-fit: contain; display: block; margin: 0 auto 18px; }
+.student-login-simple h1 { font-size: clamp(23px, 5vw, 28px); line-height: 1.25; text-align: center; color: #103c58; margin: 0; }

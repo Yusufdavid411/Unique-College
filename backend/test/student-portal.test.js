@@ -55,3 +55,14 @@ test("student UI uses one-time transfers and progressive disclosure without fake
   assert.match(shell, /inert=/);
   assert.match(shell, /Skip to content/);
 });
+
+
+test("student login keeps only its essential sign-in controls", async () => {
+  const login = await readFile(new URL("../../frontend/src/pages/student/StudentLogin.jsx", import.meta.url), "utf8");
+  assert.doesNotMatch(login, /Your studies|One student account|Keep your details current|Return to school website|student-access-intro/);
+  assert.match(login, /Unique College logo/);
+  assert.match(login, /Student Portal/);
+  assert.match(login, /Email or student username/);
+  assert.match(login, /studentLogin\(/);
+  assert.match(login, /Forgot password/);
+});
