@@ -44,7 +44,7 @@ test("exceptional direct admission is admin-only, auditable, duplicate-safe and 
     ]) assert.equal((await call("/students/direct-admission",adminToken,"POST",{...input,...invalid})).status,422);
     assert.equal((await call("/students/direct-admission",adminToken,"POST",{...input,email:applicant.email.toUpperCase()})).status,409);
     assert.equal((await call("/students/direct-admission",adminToken,"POST",{...input,fullName:applicant.name,phoneNumber:"+234-801-234-5678"})).status,409);
-    const before=await success(await call("/dashboard/stats",adminToken));
+    const before=await success(await call("/dashboard/stats?sessionId="+thisSession.id,adminToken));
     const {programmeId:ignoredProgramme,...departmentOnly}=input;
     const simultaneous=await Promise.all([call("/students/direct-admission",adminToken,"POST",departmentOnly),call("/students/direct-admission",adminToken,"POST",input)]);
     assert.deepEqual(simultaneous.map(r=>r.status).sort(),[200,409]);
@@ -71,7 +71,7 @@ test("exceptional direct admission is admin-only, auditable, duplicate-safe and 
     assert.equal(assignment.programmeId,active.id);assert.equal(assignment.sessionId,thisSession.id);assert.equal(assignment.levelId,thisLevel.id);
     assert.equal(await prisma.auditLog.count({where:{action:"student.direct_admission",actorId:admin.id,targetId:created.id}}),1);
     assert.equal(await prisma.auditLog.count({where:{action:"student.direct_admission_enrolment_confirmed",actorId:admin.id,targetId:assignment.id}}),1);
-    const after=await success(await call("/dashboard/stats",adminToken));
+    const after=await success(await call("/dashboard/stats?sessionId="+thisSession.id,adminToken));
     assert.equal(after.applications,before.applications);assert.equal(after.admittedStudents,before.admittedStudents+1);
     const normal=await success(await call("/applications",adminToken));
     assert.ok(normal.some(item=>item.id===existing.id));assert.equal(normal.some(item=>item.id===created.id),false);

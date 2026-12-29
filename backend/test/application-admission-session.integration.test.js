@@ -29,6 +29,8 @@ test("admission intake persists, classifies missing historical metadata only, sc
     await setting("admissions_policy",JSON.stringify({open:true,applicationFee:0,closingDate:"2099-12-31"}));
     await setting("current_academic_session_id",current.id);
     const fresh=await register("current");assert.equal(fresh.admissionSessionId,current.id);
+    const currentStats=await success(await call("/dashboard/stats",adminToken));assert.equal(currentStats.session.id,current.id);assert.equal(currentStats.applications,1);
+    const historicStats=await success(await call("/dashboard/stats?sessionId="+historic.id,adminToken));assert.equal(historicStats.session.id,historic.id);assert.equal(historicStats.applications,0);
     await setting("current_academic_session_id",historic.id);
     const noCurrent=await register("unassigned");assert.equal(noCurrent.admissionSessionId,null);
     await setting("current_academic_session_id",current.id);
