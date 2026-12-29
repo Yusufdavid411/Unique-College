@@ -1,5 +1,5 @@
 import { Outlet } from "react-router-dom";
-import { CalendarDays, BedDouble, ChartNoAxesCombined, ClipboardCheck, Wallet, Images, LayoutDashboard, MessageSquare, Newspaper, Settings, Users } from "lucide-react";
+import { CircleHelp, CalendarDays, BedDouble, ChartNoAxesCombined, ClipboardCheck, Wallet, Images, LayoutDashboard, MessageSquare, Newspaper, Settings, Users } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
 import PortalShell from "./PortalShell.jsx";
 import "../styles/admin-settings-hub.css";
@@ -18,6 +18,7 @@ const items = [
   ["Leadership", "/admin/leadership", Users],
   ["Messages", "/admin/messages", MessageSquare],
   ["Settings", "/admin/settings", Settings],
+  ["Help / How to", "/admin/help", CircleHelp],
   ["Audit history", "/admin/audit", LayoutDashboard]
 ];
 
@@ -28,7 +29,7 @@ function AdminWorkspace() {
   const groups = [
     {links:available.filter(([,path])=>["/admin","/admin/applications","/admin/screening","/admin/students","/admin/timetable","/admin/announcements"].includes(path))},
     {title:"Website content",links:available.filter(([,path])=>["/admin/news","/admin/events","/admin/gallery","/admin/leadership","/admin/messages"].includes(path))},
-    {links:available.filter(([,path])=>path==="/admin/settings")}
+    {links:available.filter(([,path])=>["/admin/settings","/admin/help"].includes(path))}
   ].filter(group=>group.links.length);
   return <PortalShell title="Administration" accountScope="admin" links={available} navGroups={groups} profilePath="/admin/settings" profileLabel="Open settings" sessionLabel={loading ? "Loading academic session…" : session ? session.name+(semester?" · Semester "+semester:"") : "No current session selected"}><Outlet /></PortalShell>;
 }

@@ -5,6 +5,7 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "../config/prisma.js";
 import { auditedMutation } from "../services/audit.js";
+import { assertApplicationJourney } from "../services/directStudentAdmission.js";
 
 export const changePassword = asyncHandler(async (req, res) => {
   const body = z.object({
@@ -31,6 +32,7 @@ export const login = asyncHandler(async (req, res) => {
 
 export const applicantLogin = asyncHandler(async (req, res) => {
   const result = await loginApplicant(req.body.identifier, req.body.password);
+  await assertApplicationJourney(prisma, result.user);
   ok(res, result, "Login successful");
 });
 

@@ -1,0 +1,11 @@
+.direct-admission-form, .direct-admission-success { display: grid; gap: 12px; min-width: 0; }
+.direct-admission-form fieldset { display: grid; gap: 16px; border: 0; margin: 0; padding: 0; min-width: 0; }
+.direct-admission-form fieldset > label:not(.direct-admission-confirm) { display: grid; gap: 5px; }
+.direct-admission-form textarea { min-height: 80px; }
+.direct-admission-confirm { display: flex; align-items: flex-start; gap: 10px; }
+.direct-admission-confirm input[type="checkbox"] { width: auto; height: auto; margin: 5px 0 0; flex: 0 0 auto; }
+.direct-admission-credentials { display: grid; gap: 12px; margin: 0; padding: 16px; border: 1px solid var(--line); border-radius: 10px; }
+.direct-admission-credentials div { min-width: 0; overflow-wrap: anywhere; }
+.direct-admission-credentials dt { font-size: 14px; color: var(--muted); }
+.direct-admission-credentials dd { margin: 4px 0 0; font-weight: 600; }
+.direct-admission-credentials code { color: var(--blue-900); user-select: all; white-space: normal; }

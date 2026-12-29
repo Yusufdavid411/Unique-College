@@ -18,7 +18,7 @@ router.use(requireAuth, (req, res, next) => { res.set("Cache-Control", "no-store
 const txOptions = { isolationLevel: "Serializable", maxWait: 10000, timeout: 25000 };
 const roles = requireRole("ADMIN", "STAFF", "STUDENT"), managerRoles = requireRole("ADMIN", "STAFF");
 const dateTime = z.string().datetime({ offset: true });
-const interval = z.object({ from: dateTime, to: dateTime, departmentId: uuid.optional(), courseId: uuid.optional(), sessionId: uuid.optional() }).strict();
+const interval = z.object({ from: dateTime, to: dateTime, departmentId: uuid.optional(), levelId: uuid.optional(), courseId: uuid.optional(), sessionId: uuid.optional() }).strict();
 const meetingData = z.object({ assignmentId: uuid, startsAt: dateTime, endsAt: dateTime, venue: z.string().min(1).max(120) }).strict();
 const updateData = meetingData.extend({ version: dateTime }).strict();
 const cancellation = z.object({ reason: z.string().trim().min(3).max(250), version: dateTime }).strict();
@@ -26,7 +26,7 @@ const assignmentInclude = { staff: { select: { id: true, name: true, role: true,
 const meetingInclude = { assignment: { include: assignmentInclude } };
 
 function publicCourse(course) {
-  return { id: course.id, code: course.code, title: course.title, programme: course.programme.name, session: course.session.name, sessionId: course.sessionId, sessionStartsAt: course.session.startsAt, sessionEndsAt: course.session.endsAt, level: course.level.name, semester: course.semester, department: course.department.name, departmentId: course.departmentId };
+  return { id: course.id, code: course.code, title: course.title, programme: course.programme.name, session: course.session.name, sessionId: course.sessionId, sessionStartsAt: course.session.startsAt, sessionEndsAt: course.session.endsAt, level: course.level.name, levelId: course.levelId, semester: course.semester, department: course.department.name, departmentId: course.departmentId };
 }
 function meetingView(meeting, canManage) {
   const a = meeting.assignment;
@@ -62,7 +62,7 @@ async function editableMeeting(db, user, id, version) {
 }
 
 async function readWorkspace(req) {
-  const { from, to, departmentId, courseId, sessionId } = interval.parse(req.query);
+  const { from, to, departmentId, levelId, courseId, sessionId } = interval.parse(req.query);
   const range = readInterval(from, to);
   const user = req.user, admin = user.role === "ADMIN";
   const departments = await managedTimetableDepartments(prisma, user);
@@ -73,7 +73,7 @@ async function readWorkspace(req) {
     ? { assignment: { courseId: { in: await studentTimetableCourseIds(prisma, user.id) } } }
     : { OR: [{ weeklyEntryId: { not: null } }, { assignment: { course: { departmentId: { in: readableDepartments } } } }, { assignment: { staffId: user.id, isActive: true } }] };
   const records = await prisma.timetableMeeting.findMany({
-    where: { ...range, ...scope, AND: [{ assignment: { course: { ...(departmentId ? {departmentId}:{}), ...(courseId?{id:courseId}:{}), ...(sessionId?{sessionId}:{}) } } }] }, include: meetingInclude, orderBy: [{ startsAt: "asc" }, { id: "asc" }], take: 1501
+    where: { ...range, ...scope, AND: [{ assignment: { course: { ...(departmentId ? {departmentId}:{}), ...(levelId?{levelId}:{}), ...(courseId?{id:courseId}:{}), ...(sessionId?{sessionId}:{}) } } }] }, include: meetingInclude, orderBy: [{ startsAt: "asc" }, { id: "asc" }], take: 1501
   });
   const options = !manager ? [] : await prisma.teachingAssignment.findMany({
     where: { isActive: true, staff: { role: "STAFF", isActive: true }, course: { ...activeCourseWhere, ...(admin ? {} : { departmentId: { in: departments } }) } },
@@ -93,12 +93,12 @@ router.get("/pdf", roles, asyncHandler(async (req, res) => {
   res.type("application/pdf").attachment("weekly-timetable.pdf").send(Buffer.from(await timetablePdf(workspace.meetings, req.query.from, req.query.to)));
 }));
 
-const weeklyInput = z.object({ assignmentId: uuid, weekday: z.number().int().min(1).max(7), startTime: z.string(), endTime: z.string(), firstDate: z.string(), lastDate: z.string(), venue: z.string().min(1).max(120) }).strict();
+const weeklyInput = z.object({ assignmentId: uuid, departmentId: uuid.optional(), levelId: uuid.optional(), weekday: z.number().int().min(1).max(7), startTime: z.string(), endTime: z.string(), firstDate: z.string(), lastDate: z.string(), venue: z.string().min(1).max(120) }).strict();
 const adminOnly = requireRole("ADMIN");
-const masterFilter = z.object({ sessionId:uuid.optional(), departmentId:uuid.optional(),courseId:uuid.optional(),semester:z.coerce.number().int().min(1).max(2).optional() }).strict();
+const masterFilter = z.object({ sessionId:uuid.optional(), departmentId:uuid.optional(),levelId:uuid.optional(),courseId:uuid.optional(),semester:z.coerce.number().int().min(1).max(2).optional() }).strict();
 async function readMaster(req) {
   const filters=masterFilter.parse(req.query), now=new Date();
-  const where={publishedAt:{not:null},assignment:{course:{...(filters.sessionId?{sessionId:filters.sessionId}:{}),...(filters.departmentId?{departmentId:filters.departmentId}:{}),...(filters.courseId?{id:filters.courseId}:{}),...(filters.semester?{semester:filters.semester}:{})}}};
+  const where={publishedAt:{not:null},assignment:{course:{...(filters.sessionId?{sessionId:filters.sessionId}:{}),...(filters.departmentId?{departmentId:filters.departmentId}:{}),...(filters.levelId?{levelId:filters.levelId}:{}),...(filters.courseId?{id:filters.courseId}:{}),...(filters.semester?{semester:filters.semester}:{})}}};
   const rules=await prisma.weeklyTimetableEntry.findMany({where,include:{assignment:{include:assignmentInclude},meetings:{where:{startsAt:{gte:now}},select:{id:true,startsAt:true,endsAt:true,cancelledAt:true,cancelReason:true,venueKey:true,assignmentId:true},orderBy:{startsAt:"asc"}}},orderBy:[{weekday:"asc"},{startTime:"asc"},{id:"asc"}],take:1501});
   const items=rules.slice(0,1500).map(row=>{
     const open=row.meetings.filter(m=>!m.cancelledAt);
@@ -145,11 +145,19 @@ function draftView(row) {
   return { id: row.id, assignmentId: row.assignmentId, weekday: row.weekday, startTime: row.startTime, endTime: row.endTime, firstDate: row.firstDate, lastDate: row.lastDate, venue: row.venue,
     course: publicCourse(row.assignment.course), lecturer: row.assignment.staff.name, version: row.updatedAt };
 }
+function verifyWeeklyScope(assignment, input) {
+  if ((input.departmentId && assignment.course.departmentId !== input.departmentId) ||
+      (input.levelId && assignment.course.levelId !== input.levelId))
+    throw fail("The course and lecturer assignment does not belong to the selected department and level.", 422);
+  const {departmentId,levelId,...rule}=input;
+  return rule;
+}
 async function draftData(db, user, input) {
   const assignment = await writableAssignment(db, user, input.assignmentId);
   await checkWeeklyPeriod(db,assignment.course,input);
-  weeklyOccurrences(assignment.course, input);
-  return { ...input, ...venueDetails(input.venue) };
+  const rule=verifyWeeklyScope(assignment,input);
+  weeklyOccurrences(assignment.course, rule);
+  return { ...rule, ...venueDetails(rule.venue) };
 }
 async function editableDraft(db, id, version) {
   const row = await db.weeklyTimetableEntry.findUnique({ where: { id } });
@@ -181,7 +189,8 @@ router.post("/weekly/master/:id/replace",adminOnly,asyncHandler(async(req,res)=>
     // Explicit replacement period cannot quietly extend an existing teaching period.
     if(input.lastDate!==old.lastDate)throw fail("Keep the original teaching period end for replacement; draft an additional period separately.",422);
     await checkWeeklyPeriod(db,replacement.course,input);
-    const generated=weeklyOccurrences(replacement.course,input,now);
+    const rule=verifyWeeklyScope(replacement,input);
+    const generated=weeklyOccurrences(replacement.course,rule,now);
     const venue=venueDetails(input.venue);
     await db.timetableMeeting.updateMany({where:{id:{in:originalFuture.map(m=>m.id)}},data:{cancelledAt:now,cancelledBy:req.user.id,cancelReason:"Weekly schedule replaced.",updatedBy:req.user.id}});
     const earliest=generated[0].startsAt,latest=generated.at(-1).endsAt;
@@ -189,7 +198,7 @@ router.post("/weekly/master/:id/replace",adminOnly,asyncHandler(async(req,res)=>
     if(existing.length>20000)throw fail("Too many existing classes in the replacement period.",422);
     const occurrences=generated.map(interval=>({...interval,assignment:replacement,...venue}));
     if(occurrences.some(o=>existing.some(e=>recurringConflict(o,e))))throw fail("Replacement would overlap an existing class. Nothing was changed.");
-    const row=await db.weeklyTimetableEntry.create({data:{...input,...venue,createdBy:req.user.id,publishedAt:now,publishedBy:req.user.id}});
+    const row=await db.weeklyTimetableEntry.create({data:{...rule,...venue,createdBy:req.user.id,publishedAt:now,publishedBy:req.user.id}});
     await db.timetableMeeting.createMany({data:generated.map(interval=>({...interval,...venue,assignmentId:replacement.id,weeklyEntryId:row.id,createdBy:req.user.id,updatedBy:req.user.id}))});
     // Version invalidation makes duplicate/stale replacements fail even if future rows remain.
     await db.weeklyTimetableEntry.update({where:{id},data:{updatedAt:now}});

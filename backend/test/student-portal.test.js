@@ -66,3 +66,12 @@ test("student login keeps only its essential sign-in controls", async () => {
   assert.match(login, /studentLogin\(/);
   assert.match(login, /Forgot password/);
 });
+
+test("staff timetable presents only the published master and feedback, not dated controls", async () => {
+  const source = await readFile(new URL("../../frontend/src/components/TimetableWorkspace.jsx", import.meta.url), "utf8");
+  const staff = source.match(/if \(!admin && !student\) return ([\s\S]*?)\n  <\/div>;/)?.[1];
+  assert.ok(staff);
+  assert.match(staff, /WeeklyTimetableMaster/);
+  assert.match(staff, /TimetableFeedback admin=\{false\}/);
+  assert.doesNotMatch(staff, /Advanced dated timetable filters|This week|Previous week|Next week|Edit class|Cancel class/);
+});

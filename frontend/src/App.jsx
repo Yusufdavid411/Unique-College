@@ -38,6 +38,7 @@ import ChangePassword from "./components/ChangePassword.jsx";
 import { RecoveryScreen } from "./components/AppErrorBoundary.jsx";
 import { canonicalPortalHref, portalPath, portalScope } from "./api/portalLinks.js";
 
+const AdminHelp = lazy(() => import("./pages/admin/AdminHelp.jsx"));
 const DepartmentStaffWorkspace = lazy(() => import("./components/DepartmentStaffWorkspace.jsx"));
 const DepartmentStudents = lazy(() => import("./components/DepartmentStudents.jsx"));
 const StudentTranscriptRecords = lazy(() => import("./pages/student/StudentTranscriptRecords.jsx"));
@@ -179,6 +180,7 @@ export default function App() {
         <Route path="leadership" element={<AdminLeadership />} />
         <Route path="messages" element={<AdminMessages />} />
         <Route path="settings" element={<AdminSettings />} />
+          <Route path="help" element={<AdminHelp />} />
         <Route path="roles" element={<Navigate to={portalPath("/admin/settings")+"?tab=staff&view=roles"} replace />} />
         <Route path="audit" element={<AdminAudit />} />
         <Route path="events" element={<AdminEvents />} />

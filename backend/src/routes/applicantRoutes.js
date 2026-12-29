@@ -12,6 +12,7 @@ import {
   withdrawApplicantPayment
 } from "../controllers/applicantController.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
+import { requireApplicationJourney } from "../services/directStudentAdmission.js";
 import { requireAdmissionsOpen } from "../services/admissionsPolicy.js";
 import { requireFormAccess } from "../services/formAccess.js";
 import { respondToOffer } from "../controllers/handoverController.js";
@@ -28,7 +29,7 @@ const router = Router();
 const upload = documentUpload("documents");
 
 router.post("/register", requireAdmissionsOpen, validate(applicantRegisterSchema), registerApplicant);
-router.use(requireAuth, requireRole("APPLICANT", "STUDENT"));
+router.use(requireAuth, requireRole("APPLICANT", "STUDENT"), requireApplicationJourney);
 router.get("/dashboard", getApplicantDashboard);
 router.post("/offer-response", respondToOffer);
 router.patch("/application", requireFormAccess, validate(applicantApplicationSchema), updateApplicantApplication);

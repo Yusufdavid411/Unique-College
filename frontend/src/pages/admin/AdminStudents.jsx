@@ -7,6 +7,7 @@ import { useAuth } from "../../context/AuthContext.jsx";
 import AdminNotice from "../../components/AdminNotice.jsx";
 import StudentProgressionWorkspace from "../../components/StudentProgressionWorkspace.jsx";
 import GraduationClearancePanel from "../../components/GraduationClearancePanel.jsx";
+import DirectStudentAdmission from "../../components/DirectStudentAdmission.jsx";
 import AdminDirectorySearch from "../../components/AdminDirectorySearch.jsx";
 
 export default function AdminStudents() {
@@ -24,6 +25,7 @@ export default function AdminStudents() {
   const [revision, setRevision] = useState(0);
   const [showProgression,setShowProgression]=useState(false);
   const [showGraduation,setShowGraduation]=useState(false);
+  const [showDirectAdmission,setShowDirectAdmission]=useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -51,6 +53,14 @@ export default function AdminStudents() {
 
   return <div className="admin-page">
     <header className="admin-header"><span className="eyebrow">Student records</span><h1>Students</h1><p>Choose the academic year first. Department and level are optional filters. Open a student to review their individual details, or expand the relevant student workflow below.</p>{(!staff || user.permissions.includes("applications.read")) && <Link className="button secondary" to={portalPath(staff ? "/staff/applications" : "/admin/applications")}>Review applications</Link>}</header>
+    {!staff && options && <details className="student-card" onToggle={event => setShowDirectAdmission(event.currentTarget.open)}>
+      <summary>Add student directly</summary>
+      {showDirectAdmission && <DirectStudentAdmission options={options} defaults={query} onSaved={student => {
+        setSearch("");
+        setQuery({ page: 1, search: "", sessionId: student.sessionId, departmentId: student.departmentId, levelId: student.levelId });
+        setRevision(value => value + 1);
+      }} />}
+    </details>}
     <div className="form-panel settings-field-grid">
       <label>Academic session<select aria-label="Academic session" value={query.sessionId} disabled={!options} onChange={(event) => setQuery({ page: 1, search, sessionId: event.target.value, departmentId: "", levelId:"" })}><option value="">Choose a session</option>{options?.sessions.map((session) => <option key={session.id} value={session.id}>{session.name}</option>)}<option value="unassigned">Not yet assigned to a session</option></select></label>
       <label>Department<select aria-label="Department" value={query.departmentId} disabled={!options || !query.sessionId || query.sessionId === "unassigned"} onChange={(event) => setQuery({ ...query, page: 1, departmentId: event.target.value })}><option value="">All departments</option>{options?.departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}</select></label>
@@ -64,7 +74,7 @@ export default function AdminStudents() {
       <div className="admin-table-card"><div className="admin-table-wrap"><table className="review-queue" aria-label="Admitted students" aria-busy={loading}>
         <thead><tr><th>Student</th><th>Student number</th><th>Department / level</th><th>Account</th><th>Admitted</th></tr></thead>
         <tbody>{loading ? <tr><td colSpan={5}>Loading students…</td></tr> : result.students.length ? result.students.map((student) => <tr key={student.id}>
-          <td data-label="Student"><Link to={portalPath(`${listPath}/${student.id}`)}><strong>{student.fullName}</strong></Link><small>{student.email}</small><small>{student.applicationNumber}</small></td>
+          <td data-label="Student"><Link to={portalPath(`${listPath}/${student.id}`)}><strong>{student.fullName}</strong></Link><small>{student.email}</small><small>{student.admissionSource === "DIRECT" ? "Direct admission" : student.applicationNumber}</small></td>
           <td data-label="Student number">{student.studentNumber || "Not assigned"}</td>
           <td data-label="Department / level">{student.studentProfile?.enrolments?.[0] ? <><strong>{student.studentProfile.enrolments[0].programme.department.name}</strong><small>{student.studentProfile.enrolments[0].level.name}</small></> : student.courseOfInterest || "Not assigned"}</td>
           <td data-label="Account"><strong>{student.applicant.portalUsername || "Not assigned"}</strong><small>{student.applicant.isActive ? "Active" : "Inactive"}</small></td>

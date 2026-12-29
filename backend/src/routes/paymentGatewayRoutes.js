@@ -3,6 +3,7 @@ import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import { prisma } from "../config/prisma.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
+import { requireApplicationJourney } from "../services/directStudentAdmission.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ok } from "../utils/apiResponse.js";
 import { flutterwaveService, paymentConfiguration, validWebhookHash } from "../services/flutterwave.js";
@@ -17,7 +18,7 @@ router.post("/webhook", asyncHandler(async (req, res) => {
   ok(res, result);
 }));
 
-router.use(requireAuth, requireRole("APPLICANT", "STUDENT"), limit);
+router.use(requireAuth, requireRole("APPLICANT", "STUDENT"), requireApplicationJourney, limit);
 router.post("/checkout", asyncHandler(async (req, res) => {
   const { type } = z.object({ type: z.enum(["APPLICATION_FEE", "SCREENING_FEE", "ACCEPTANCE_FEE"]).default("APPLICATION_FEE") }).parse(req.body || {});
   ok(res, await flutterwaveService(prisma).start(req.user.id, type));

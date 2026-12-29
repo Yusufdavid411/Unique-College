@@ -13,7 +13,7 @@ export const durationLabel=(start,end)=>{
 
 export default function WeeklyTimetableMaster({currentSession,currentSemester,revision,onReplace}) {
   const [data,setData]=useState(null), [error,setError]=useState("");
-  const [session,setSession]=useState(null),[department,setDepartment]=useState(""),[semester,setSemester]=useState(null);
+  const [session,setSession]=useState(null),[department,setDepartment]=useState(""),[semester,setSemester]=useState(null),[level,setLevel]=useState("");
   const selectedSemester=semester===null?(currentSemester?String(currentSemester):""):semester;
   const selected=session===null?(currentSession?.id||""):session;
   useEffect(()=>{
@@ -24,16 +24,18 @@ export default function WeeklyTimetableMaster({currentSession,currentSemester,re
   const rows=data?.rules||[];
   const sessions=[...new Map(rows.map(r=>[r.course.sessionId,r.course.session])).entries()];
   const departments=[...new Map(rows.filter(r=>!selected||r.course.sessionId===selected).map(r=>[r.course.departmentId,r.course.department])).entries()];
-  const filtered=rows.filter(r=>(!selected||r.course.sessionId===selected)&&(!department||department===r.course.departmentId)&&(!selectedSemester||r.course.semester===Number(selectedSemester)));
-  const pdfPath="/timetable/weekly/master.pdf?"+new URLSearchParams({...selected?{sessionId:selected}:{},...department?{departmentId:department}:{},...selectedSemester?{semester:selectedSemester}:{}});
+  const levels=[...new Map(rows.filter(r=>(!selected||r.course.sessionId===selected)&&(!department||r.course.departmentId===department)&&(!selectedSemester||r.course.semester===Number(selectedSemester))).map(r=>[r.course.levelId,r.course.level])).entries()];
+  const filtered=rows.filter(r=>(!selected||r.course.sessionId===selected)&&(!department||department===r.course.departmentId)&&(!selectedSemester||r.course.semester===Number(selectedSemester))&&(!level||r.course.levelId===level));
+  const pdfPath="/timetable/weekly/master.pdf?"+new URLSearchParams({...selected?{sessionId:selected}:{},...department?{departmentId:department}:{},...selectedSemester?{semester:selectedSemester}:{},...level?{levelId:level}:{}});
   return <section className="student-card">
     <h2>Official weekly timetable</h2>
     <p>See the complete published school schedule, including classes that start in a future week. Each row repeats on its weekday during the stated teaching period; individual date changes are shown in the dated schedule below.</p>
     <ErrorToast message={error}/>
     <fieldset className="student-field-grid">
-      <label>Academic session<select value={selected} onChange={e=>{setSession(e.target.value);setDepartment("");}}><option value="">All published sessions</option>{currentSession&&!sessions.some(([id])=>id===currentSession.id)&&<option value={currentSession.id}>{currentSession.name} (current)</option>}{sessions.map(([id,name])=><option key={id} value={id}>{name}{id===currentSession?.id?" (current)":""}</option>)}</select></label>
-      <label>Semester<select value={selectedSemester} onChange={e=>setSemester(e.target.value)}><option value="">Both semesters</option><option value="1">First semester</option><option value="2">Second semester</option></select></label>
-      <label>Department<select value={department} onChange={e=>setDepartment(e.target.value)}><option value="">All departments</option>{departments.map(([id,name])=><option value={id} key={id}>{name}</option>)}</select></label>
+      <label>Academic session<select value={selected} onChange={e=>{setSession(e.target.value);setDepartment("");setLevel("");}}><option value="">All published sessions</option>{currentSession&&!sessions.some(([id])=>id===currentSession.id)&&<option value={currentSession.id}>{currentSession.name} (current)</option>}{sessions.map(([id,name])=><option key={id} value={id}>{name}{id===currentSession?.id?" (current)":""}</option>)}</select></label>
+      <label>Semester<select value={selectedSemester} onChange={e=>{setSemester(e.target.value);setLevel("");}}><option value="">Both semesters</option><option value="1">First semester</option><option value="2">Second semester</option></select></label>
+      <label>Department<select value={department} onChange={e=>{setDepartment(e.target.value);setLevel("");}}><option value="">All departments</option>{departments.map(([id,name])=><option value={id} key={id}>{name}</option>)}</select></label>
+      <label>Level<select value={level} onChange={e=>setLevel(e.target.value)}><option value="">All levels</option>{levels.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
     </fieldset>
     {data&&!data.truncated&&<PrivateFileButton endpoint={pdfPath} filename="school-weekly-timetable.pdf">Download weekly timetable PDF</PrivateFileButton>}
     {data?.truncated&&<p role="status">Some rules may be omitted. Contact the administrator to review the complete schedule.</p>}

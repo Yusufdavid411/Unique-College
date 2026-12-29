@@ -11,7 +11,7 @@ test("timetable maps each actor to its own academic scope; collisions, stale wri
   assert.equal(process.env.DATABASE_URL, process.env.INTEGRATION_DATABASE_URL);
   const marker = crypto.randomUUID();
   const users = [], departments = [], programmes = [], courseIds = [], apps = [], profiles = [], enrolments = [];
-  let session, level;
+  let session, level, upperLevel;
   const server = app.listen(0, "127.0.0.1");
   await new Promise((resolve) => server.once("listening", resolve));
   const base = "http://127.0.0.1:" + server.address().port + "/api";
@@ -27,8 +27,8 @@ test("timetable maps each actor to its own academic scope; collisions, stale wri
   async function makeProgramme(department, name) {
     const p = await prisma.academicProgramme.create({ data: { code: marker + name, name, departmentId: department.id } }); programmes.push(p.id); return p;
   }
-  async function makeCourse(programme, code, admin) {
-    const c = await prisma.academicCourse.create({ data: { departmentId: programme.departmentId, programmeId: programme.id, sessionId: session.id, levelId: level.id, semester: 1, code, title: code, creditUnits: 2, category: "CORE", published: true, createdBy: admin.id } }); courseIds.push(c.id); return c;
+  async function makeCourse(programme, code, admin, courseLevel=level) {
+    const c = await prisma.academicCourse.create({ data: { departmentId: programme.departmentId, programmeId: programme.id, sessionId: session.id, levelId: courseLevel.id, semester: 1, code, title: code, creditUnits: 2, category: "CORE", published: true, createdBy: admin.id } }); courseIds.push(c.id); return c;
   }
   async function makeRegistration(user, programme, course, status, admin) {
     const application = await prisma.application.create({ data: { applicantId: user.id, fullName: user.name, email: user.email, phoneNumber: "08000000000", status: "ADMITTED", studentNumber: marker + user.name } }); apps.push(application.id);
@@ -169,6 +169,38 @@ test("timetable maps each actor to its own academic scope; collisions, stale wri
     await prisma.departmentStaffMembership.create({ data: { departmentId: deptA.id, staffId: lectA.id, position: "Lecturer", assignedBy: admin.id } });
     await success(await call("/teaching/courses/"+cA.id+"/assignments", hodA, "POST", { staffId:lectA.id }));
     assert.equal((await success(await call(workspace, student))).meetings.find((m) => m.id===a.id).status, "CANCELLED");
+    // Same department and programme can teach parallel 100/200-level cohorts at
+    // the same weekday/time when the lecturers and classrooms are different.
+    upperLevel=await prisma.academicLevel.create({data:{code:marker+"-200",name:"200 Level"}});
+    const upperCourse=await makeCourse(progA,"AA201",admin,upperLevel);
+    const upper=await assign(upperCourse,lectB), upperSameLecturer=await assign(upperCourse,lectA);
+    const parallelDate=new Date(Date.now()+25*86400000).toISOString().slice(0,10);
+    const parallelRule={assignmentId:aA.id,departmentId:deptA.id,levelId:level.id,weekday:new Date(parallelDate+"T00:00:00Z").getUTCDay()||7,startTime:"08:00",endTime:"09:00",firstDate:parallelDate,lastDate:parallelDate,venue:"Room 100"};
+    assert.equal((await call(weeklyPath,admin,"POST",{...parallelRule,departmentId:deptB.id})).status,422);
+    assert.equal((await call(weeklyPath,admin,"POST",{...parallelRule,levelId:upperLevel.id})).status,422);
+    const lowerDraft=await success(await call(weeklyPath,admin,"POST",parallelRule));
+    assert.equal(lowerDraft.course.departmentId,deptA.id);assert.equal(lowerDraft.course.levelId,level.id);
+    for(const invalid of [
+      {...parallelRule,assignmentId:aA2.id,venue:"Room 201"}, // same cohort, distinct lecturer and venue
+      {...parallelRule,assignmentId:upperSameLecturer.id,levelId:upperLevel.id,venue:"Room 201"}, // different cohort, same lecturer
+      {...parallelRule,assignmentId:upper.id,levelId:upperLevel.id,venue:" Room １００ "} // different cohort and lecturer, same venue
+    ]) {
+      const candidate=await success(await call(weeklyPath,admin,"POST",invalid));
+      assert.equal((await call("/timetable/weekly/publish",admin,"POST",refs([lowerDraft,candidate]))).status,409);
+      assert.equal(await prisma.timetableMeeting.count({where:{weeklyEntryId:lowerDraft.id}}),0);
+      await success(await call(weeklyPath+"/"+candidate.id,admin,"DELETE",{version:candidate.version}));
+    }
+    const upperDraft=await success(await call(weeklyPath,admin,"POST",{...parallelRule,assignmentId:upper.id,levelId:upperLevel.id,venue:"Room 201"}));
+    assert.equal((await success(await call("/timetable/weekly/publish",admin,"POST",refs([lowerDraft,upperDraft])))).meetings,2);
+    const publishedPair=await prisma.timetableMeeting.findMany({where:{weeklyEntryId:{in:[lowerDraft.id,upperDraft.id]}}});
+    assert.equal(publishedPair.length,2);assert.equal(+publishedPair[0].startsAt,+publishedPair[1].startsAt);assert.equal(+publishedPair[0].endsAt,+publishedPair[1].endsAt);
+    const upperMaster=await success(await call(masterPath+"?levelId="+upperLevel.id+"&departmentId="+deptA.id,outsider));
+    assert.deepEqual(upperMaster.rules.map(r=>r.id),[upperDraft.id]);
+    const upperPdf=await call(masterPath+".pdf?levelId="+upperLevel.id+"&departmentId="+deptA.id,outsider);assert.equal(upperPdf.status,200);
+    const upperScope="?from="+encodeURIComponent(parallelDate+"T00:00:00+01:00")+"&to="+encodeURIComponent(parallelDate+"T23:59:00+01:00")+"&levelId="+upperLevel.id;
+    assert.equal((await success(await call("/timetable/workspace"+upperScope,outsider))).meetings.length,1);
+    assert.equal((await success(await call("/timetable/workspace"+upperScope,student))).meetings.length,0);
+
   } finally {
     await prisma.timetableFeedback.deleteMany({where:{staffId:{in:users}}});
     await prisma.timetableMeeting.deleteMany({ where: { assignment:{ courseId:{ in:courseIds } } } });
@@ -185,6 +217,7 @@ test("timetable maps each actor to its own academic scope; collisions, stale wri
     await prisma.academicProgramme.deleteMany({ where:{ id:{ in:programmes } } });
     await prisma.academicDepartment.deleteMany({ where:{ id:{ in:departments } } });
     if(session) await prisma.academicSession.delete({ where:{ id:session.id } });
+    if(upperLevel) await prisma.academicLevel.delete({where:{id:upperLevel.id}});
     if(level) await prisma.academicLevel.delete({ where:{ id:level.id } });
     await prisma.auditLog.deleteMany({ where:{ actorId:{ in:users } } });
     await prisma.user.deleteMany({ where:{ id:{ in:users } } });

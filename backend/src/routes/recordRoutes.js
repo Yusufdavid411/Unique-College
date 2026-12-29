@@ -17,6 +17,7 @@ router.get("/applications/:id/:kind", asyncHandler(async (req, res) => {
   if (!application) return res.sendStatus(404);
   const owner = application.applicantId === req.user.id;
   if (!owner && !hasPermission(req.user, "applications.read")) return res.sendStatus(404);
+  if (application.admissionSource === "DIRECT") return res.status(409).json({ message: "This direct admission has no submitted application form." });
   if (owner && !formAccessFor(application).unlocked) return res.status(402).json({ message: "Your application form unlocks after the application fee is verified" });
   if (!canDownloadApplication(application)) return res.status(409).json({ message: "The application form can be downloaded only after a paid, submitted application has been accepted" });
   const bytes = await applicationFormPdf(application);

@@ -11,6 +11,7 @@ import { readyForReview } from "../services/applicationReview.js";
 import { attemptStatusEmail, statusEmailConfigured } from "../services/statusEmail.js";
 import { acceptancePolicy, admissionProgressFor, admissionFailure } from "../services/acceptance.js";
 import { studentProfileData } from "../services/studentRecords.js";
+import { studentCredentials } from "../services/studentIdentity.js";
 import { screened, documentsPolicy, validateLetterPolicy, renderAdmissionMessage, screeningPolicy, screeningProgress } from "../services/admissionDocuments.js";
 import { feeVerified } from "../services/paymentEligibility.js";
 import { notificationAudience } from "../services/applicationBulkNotifications.js";
@@ -24,14 +25,7 @@ const applicationDetails = {
   statusHistory: { orderBy: { createdAt: "desc" } }, schoolForms: true, admissionLetters: { orderBy: { version: "desc" }, take: 1 }
 };
 
-function studentCredentials(application) {
-  const suffix = (application.applicationNumber || application.id).replace(/[^a-z0-9]/gi, "").slice(-7).toUpperCase();
-  const year = new Date().getFullYear();
-  const studentNumber = application.studentNumber || `${application.isTest ? "TEST" : "UCHK"}/${year}/${suffix}`;
-  const portalUsername = `${application.isTest ? "TEST" : "UC"}${year}${suffix}`;
-  const officialEmail = application.isTest ? null : `${portalUsername.toLowerCase()}@uniquecollegekwali.com`;
-  return { studentNumber, portalUsername, officialEmail };
-}
+
 
 export const createApplication = asyncHandler(async (req, res) => {
   if (!req.file) {
@@ -56,7 +50,7 @@ export const createApplication = asyncHandler(async (req, res) => {
 export const listApplications = asyncHandler(async (req, res) => {
   const status = req.query.status;
   const applications = await prisma.application.findMany({
-    where: { isTest: false, ...(status ? { status } : {}) },
+    where: { isTest: false, admissionSource: "APPLICATION", ...(status ? { status } : {}) },
     select: {
       id: true, isTest: true, applicationNumber: true, fullName: true, email: true, status: true,
       applicant: { select: { isActive: true, role: true } }, offerResponse: true,
@@ -118,8 +112,8 @@ async function reviewResponse(application) {
 
 export const getApplication = asyncHandler(async (req, res) => {
   const application = await prisma.application.findUnique({ where: { id: req.params.id }, include: applicationDetails });
-  if (!application) {
-    return res.status(404).json({ success: false, message: "Application not found" });
+  if (!application || application.admissionSource === "DIRECT") {
+    return res.status(404).json({ success: false, message: "Application not found. Directly admitted student records are managed under Students." });
   }
   ok(res, await reviewResponse(application));
 });

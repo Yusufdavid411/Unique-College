@@ -13,7 +13,7 @@ export const dashboardStats = asyncHandler(async (req, res) => {
     galleryItems,
     unreadMessages
   ] = await Promise.all([
-    prisma.application.count({ where: { isTest: false } }),
+    prisma.application.count({ where: { isTest: false, admissionSource: "APPLICATION" } }),
     prisma.application.count({ where: { isTest: false, status: { in: ["SUBMITTED", "PENDING", "REVIEWED"] }, submittedAt: { not: null } } }),
     prisma.application.count({ where: { isTest: false, status: "ACCEPTED" } }),
     prisma.application.count({ where: { isTest: false, status: "ADMITTED" } }),
