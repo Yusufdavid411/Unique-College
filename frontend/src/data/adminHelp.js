@@ -1,7 +1,7 @@
 // Help is intentionally static and read-only. Keep these paths and words aligned
 // with the actual administrator workspace when workflows change.
 const settings = "/admin/settings";
-const academic = settings + "?tab=academic";
+const academic = settings + "?tab=school";
 const staff = (view) => "/admin/staff?view=" + view;
 const school = settings + "?tab=school";
 const students = "/admin/students";
@@ -18,11 +18,11 @@ export const adminHelp = [
         summary: "Choose the current session once so workspaces use the right academic period.",
         keywords: "session school calendar academic year term dates starts ends current semester first second term timetable",
         steps: [
-          "Open Settings → Academic setup. Under Academic year (session), add the school's approved start and end dates and number of semesters if the year is missing. Save the record.",
+          "Open Settings → School & admissions. Under Academic year (session), add the school's approved start and end dates and number of semesters if the year is missing. Save the record.",
           "Open Current academic period. Choose the active session and the current semester. Enter the school's approved teaching dates if available.",
           "Select Save current academic period. Earlier student records stay available; choosing a current year does not move students to another level."
         ],
-        links: [{ label: "Open Academic setup", path: academic }]
+        links: [{ label: "Open School & admissions", path: academic }]
       },
       {
         id: "department-levels",
@@ -30,11 +30,11 @@ export const adminHelp = [
         summary: "Create the academic options needed for student enrolments and subjects.",
         keywords: "add create configure department departments programme course study option level 100 200 code registry",
         steps: [
-          "In Settings → Academic setup, open Departments & courses offered. Enter the official department name; the code is optional.",
+          "In Settings → School & admissions, open Departments & courses offered. Enter the official department name; the code is optional.",
           "Departments are used directly for student enrolment. No separate programme setup is required.",
           "Open Study levels and add the school's official level names. Codes are optional. Disable unused options rather than changing historical records."
         ],
-        links: [{ label: "Open Academic setup", path: academic }]
+        links: [{ label: "Open School & admissions", path: academic }]
       },
       {
         id: "subjects",
@@ -42,11 +42,11 @@ export const adminHelp = [
         summary: "Make an approved subject available to the correct programme, year, level and semester.",
         keywords: "add subject course academic subject code credit units core elective publish draft department lecture",
         steps: [
-          "In Settings → Academic setup, expand Subjects taught in each department. Select the department, academic session and study level.",
+          "In Settings → School & admissions, expand Subjects taught in each department. Select the department, academic session and study level.",
           "Choose Add subject. Enter the official programme, semester, subject code, title, credit units and core/elective category, then Save draft subject.",
           "Review the saved draft and select Publish. Only the published subject is available to its academic cohort. Website Courses are managed separately."
         ],
-        links: [{ label: "Open Academic setup", path: academic }]
+        links: [{ label: "Open School & admissions", path: academic }]
       },
       {
         id: "next-level-rule",
@@ -54,11 +54,11 @@ export const adminHelp = [
         summary: "Define where a student's level progresses before the HOD confirms decisions.",
         keywords: "promotion progression promote repeat next level pass fail rules programme HOD academic year",
         steps: [
-          "Open Settings → Academic setup, expand Study levels, then Set next level for promotion.",
+          "Open Settings → School & admissions, expand Study levels, then Set next level for promotion.",
           "Select the programme, current level and the school's approved next level. Save the rule and confirm.",
           "The rule does not promote any student automatically. The appointed HOD reviews each student's record and confirms promotion or repetition for the next session."
         ],
-        links: [{ label: "Open Academic setup", path: academic }]
+        links: [{ label: "Open School & admissions", path: academic }]
       }
     ]
   },
@@ -136,7 +136,7 @@ export const adminHelp = [
         summary: "Filter by registration year or academic session and take the next approved action.",
         keywords: "find search filter applicant application queue year session submitted corrections document review payment status admission",
         steps: [
-          "Open Applications. Choose Academic session, All applications or Not assigned to a session. Each applicant belongs to their explicitly recorded admission session. For older unassigned applications, open the application and confirm the correct admission session. Add earlier or future sessions in Settings → Academic setup.",
+          "Open Applications. Choose Academic session, All applications or Not assigned to a session. Each applicant belongs to their explicitly recorded admission session. For older unassigned applications, open the application and confirm the correct admission session. Add earlier or future sessions in Settings → School & admissions.",
           "Choose the appropriate queue such as Submitted applications, Corrections required, In screening or Admission offered. Open the applicant's status to inspect their submission.",
           "Review documents and verified payments, then use the displayed Next action. Request corrections or reject only after real review; do not mark a payment verified without the approved evidence."
         ],
@@ -212,7 +212,7 @@ export const adminHelp = [
           "The appointed HOD opens Results & exams in the Staff Portal, chooses the correct academic records and reviews submitted course registrations. Under Course results, save the approved scores and Send to department exam officer.",
           "The appointed department exam officer reviews and forwards the batch to the general exam officer, who completes publication. Return inaccurate work for correction; do not bypass the review sequence. Students see their own published results."
         ],
-        links: [{ label: "Open Academic appointments", path: staff("appointments") }, { label: "Open Academic setup", path: academic }]
+        links: [{ label: "Open Academic appointments", path: staff("appointments") }, { label: "Open School & admissions", path: academic }]
       },
       {
         id: "promotion-repeat",
@@ -220,7 +220,7 @@ export const adminHelp = [
         summary: "The HOD makes the individual decision; administrators review the recorded outcome.",
         keywords: "HOD progression promote promotion repeat fail pass next level next session new year student history",
         steps: [
-          "Ensure the next academic session and each approved next-level rule exist in Settings → Academic setup → Study levels.",
+          "Ensure the next academic session and each approved next-level rule exist in Settings → School & admissions → Study levels.",
           "The current HOD signs in to the Staff Portal, opens Department students and Student progression, then chooses the department, prior session and student. They review the academic record, choose Promote or Repeat, enter the decision reason and explicitly confirm.",
           "Admin opens Students, selects the destination session and optional department or level, then expands Promotion and repeat history. The new confirmed enrolment appears for the student; previous records and published results remain unchanged."
         ],
@@ -253,7 +253,7 @@ export const adminHelp = [
           "Open Teaching timetable and expand Link a lecturer to a subject. Choose the subject and the active lecturer who will teach it.",
           "Select Link lecturer. If the subject list is empty, check the academic period, published subject and active staff account before creating duplicate records."
         ],
-        links: [{ label: "Open Teaching timetable", path: timetable }, { label: "Open Academic setup", path: academic }]
+        links: [{ label: "Open Teaching timetable", path: timetable }, { label: "Open School & admissions", path: academic }]
       },
       {
         id: "weekly-timetable",
@@ -302,11 +302,11 @@ export const adminHelp = [
         summary: "Update website course information and the application-form study options.",
         keywords: "website public programme course duration overview entry requirements requirements publish website admission form",
         steps: [
-          "Open Settings → Academic setup → Departments & courses offered and expand the public website course/programme section.",
+          "Open Settings → School & admissions → Departments & courses offered and expand the public website course/programme section.",
           "Select an existing programme to edit, or add an approved programme. Enter its title, duration, overview and official admission requirements.",
-          "Review Publish on website and application form, then Save programme. Website publication does not automatically create a student's enrolment, subjects or teaching assignments."
+          "Review Publish on website and application form, then Save website course. Website publication does not automatically create a student's enrolment, subjects or teaching assignments."
         ],
-        links: [{ label: "Open Academic setup", path: academic }]
+        links: [{ label: "Open School & admissions", path: academic }]
       },
       {
         id: "leadership-public",
@@ -407,7 +407,7 @@ export const adminHelp = [
           "Confirm the programme and subject are active, and that a subject or timetable is published when required. Staff need the correct active appointment or permission.",
           "Refresh the relevant workspace or use its Retry button if loading failed. If the problem persists, record the exact page, selected filters and error; do not create duplicate accounts or academic records to work around it."
         ],
-        links: [{ label: "Open Academic setup", path: academic }, { label: "Open Students", path: students }, { label: "Open Academic appointments", path: staff("appointments") }]
+        links: [{ label: "Open School & admissions", path: academic }, { label: "Open Students", path: students }, { label: "Open Academic appointments", path: staff("appointments") }]
       }
     ]
   }

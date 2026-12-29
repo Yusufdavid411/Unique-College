@@ -46,3 +46,10 @@ test("Staff is a standalone admin navigation item immediately before Students; l
   assert.doesNotMatch(settings,/\["staff","Staff & access"/);
   assert.match(settings,/requested==="staff".*portalPath\("\/admin\/staff"\)/);
 });
+
+test("One School & admissions section includes academic configuration and opening applications, keeping the old academic link compatible",()=>{
+  const settings=fs.readFileSync(new URL("../../frontend/src/pages/admin/AdminSettings.jsx",import.meta.url),"utf8");
+  assert.doesNotMatch(settings,/\["academic","Academic setup"/);
+  assert.match(settings,/tab==="school".*AdminAcademic embedded admissionsSection=\{<SchoolSettings/);
+  assert.match(settings,/requested==="academic"\?"school"/);
+});

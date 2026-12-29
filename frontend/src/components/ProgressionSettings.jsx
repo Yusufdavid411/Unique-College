@@ -64,7 +64,7 @@ export default function ProgressionSettings() {
         <fieldset className="student-field-grid" disabled={busy}>
           <label>Department<select required value={programmeId} onChange={(event) => { setProgramme(event.target.value); setFromLevel(""); setToLevel(""); }}>
             <option value="">Select department</option>
-            {options.programmes.map((item) => <option key={item.id} value={item.id}>{item.department.name}{activeProgramme(item) ? "" : " (inactive)"}</option>)}
+            {options.programmes.map((item) => <option key={item.id} value={item.id}>{options.departments.find(department=>department.id===item.departmentId)?.name||item.name}{activeProgramme(item) ? "" : " (inactive)"}</option>)}
           </select></label>
           <label>Current level<select required value={fromLevelId} onChange={(event) => { setFromLevel(event.target.value); setToLevel(""); }}><option value="">Select current level</option>{options.levels.map((item) => <option key={item.id} value={item.id}>{item.name}{item.isActive ? "" : " (inactive)"}</option>)}</select></label>
           <label>Next level<select required value={toLevelId} onChange={(event) => setToLevel(event.target.value)}><option value="">Choose next level</option>{options.levels.filter((item) => item.id !== fromLevelId).map((item) => <option key={item.id} value={item.id} disabled={!item.isActive}>{item.name}{item.isActive ? "" : " (inactive)"}</option>)}</select></label>

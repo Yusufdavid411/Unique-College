@@ -31,7 +31,7 @@ export default function ApplicationPeriodFilter({period,disabled,onChange}){
     {year&&<option value={"year:"+year}>Legacy registration year {year}</option>}
     {sessionId&&sessionId!=="unassigned"&&!sessions.some(s=>s.id===sessionId)&&<option value={"session:"+sessionId}>Selected session</option>}
   </select></label>
-  <small>{loading?"Loading academic sessions…":visible.length+" applicant"+(visible.length===1?"":"s")+(session?" in "+session.name:sessionId==="unassigned"?" not assigned to a session":year?" registered in "+year:" across all sessions")}. {user?.role==="ADMIN"&&<Link to={portalPath("/admin/settings")+"?tab=academic"}>Manage academic sessions</Link>}</small>
+  <small>{loading?"Loading academic sessions…":visible.length+" applicant"+(visible.length===1?"":"s")+(session?" in "+session.name:sessionId==="unassigned"?" not assigned to a session":year?" registered in "+year:" across all sessions")}. {user?.role==="ADMIN"&&<Link to={portalPath("/admin/settings")+"?tab=school"}>Manage academic sessions</Link>}</small>
   {!!unassignedCount&&sessionId!=="unassigned"&&user?.role==="ADMIN"&&<p><button type="button" className="button secondary" disabled={disabled||loading} onClick={()=>{setChoice("session:unassigned");onChange?.();}}>Review {unassignedCount} unassigned applicants</button></p>}
   {error&&<p role="alert">Academic sessions could not load. Choose All applications to see all records.</p>}</div>;
 }

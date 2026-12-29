@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { api, apiErrorMessage } from "../../api/client.js";
 import { notify } from "../../api/notifications.js";
 import { ErrorToast } from "../../components/ToastNotifications.jsx";
@@ -8,9 +8,9 @@ import AcademicWorkspace from "../../components/AcademicWorkspace.jsx";
 import ProgressionSettings from "../../components/ProgressionSettings.jsx";
 import { useCurrentAcademicSession } from "../../context/AcademicSessionContext.jsx";
 
-const sections = [["departments", "Departments & courses offered"], ["sessions", "Academic year (session)"], ["levels", "Study levels"]];
+const sections = [["sessions", "Academic year (session)"], ["departments", "Departments & courses offered"], ["levels", "Study levels"]];
 
-export default function AdminAcademic({ embedded = false }) {
+export default function AdminAcademic({ embedded = false, admissionsSection = null }) {
   const confirm = useConfirmation();
   const currentSession = useCurrentAcademicSession();
   const [chosenSession,setChosenSession]=useState("");
@@ -135,8 +135,7 @@ export default function AdminAcademic({ embedded = false }) {
         <button className="button" disabled={busy||!chosenSession||Boolean(teachingDates.startsOn)!==Boolean(teachingDates.endsOn)||(chosenSession===currentSession.session?.id&&chosenSemester===String(currentSession.semester||"")&&teachingDates.startsOn===(currentSession.teachingPeriod?.startsOn||"")&&teachingDates.endsOn===(currentSession.teachingPeriod?.endsOn||""))}>Save current academic period</button>
         {!options.sessions.some(item=>item.isActive)&&<p>Create the academic year below first.</p>}{currentSession.error&&<p role="alert">{currentSession.error}</p>}
       </form></section>
-      <section className="form-panel"><h2>Start here</h2><p>1. Departments & courses offered · 2. Academic year · 3. Study levels · 4. Subjects. Codes are optional except for actual subject codes.</p></section>
-      {sections.map(([type,title]) => <details className="settings-panel" key={type} open={type==="departments" ? true : undefined}>
+      {sections.map(([type,title]) => <Fragment key={type}><details className="settings-panel" open={type==="sessions" ? true : undefined}>
         <summary>{title}</summary>
         <form className="form-panel" onSubmit={event => create(event,type)}>
           <h2>Add {type === "sessions" ? "academic session" : type.slice(0,-1)}</h2>
@@ -185,7 +184,7 @@ export default function AdminAcademic({ embedded = false }) {
         </article>)}</div>
       {type === "departments" && <AdminPublicProgrammes />}
       {type === "levels" && <details><summary>Set next level for promotion</summary><ProgressionSettings/></details>}
-      </details>)}
+      </details>{type==="sessions"&&admissionsSection}</Fragment>)}
       <details className="settings-panel"><summary>Subjects taught in each department</summary><AcademicWorkspace mode="subjects" key={revision} /></details>
     </div>}
   </div>;

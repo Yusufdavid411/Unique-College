@@ -9,33 +9,32 @@ import AdmissionsDocumentsSettings from "../../components/AdmissionsDocumentsSet
 import PlatformReadiness from "../../components/PlatformReadiness.jsx";
 import { api, apiErrorMessage } from "../../api/client.js";
 import { useAdmissions } from "../../context/AdmissionsContext.jsx";
+import {useCurrentAcademicSession} from "../../context/AcademicSessionContext.jsx";
 import { useSchool } from "../../context/SchoolContext.jsx";
 import { schoolSettingsFormValues, schoolSettingsSections } from "../../data/schoolSettings.js";
 import { exampleSubmissionDeadline, watDate } from "../../data/admissionsExamples.js";
 
 const AdminAcademic = lazy(()=>import("./AdminAcademic.jsx"));
 const settingGroups = [
-  ["academic","Academic setup","Departments, academic year, levels and subjects"],
-  ["school","School & admissions","School profile, website information and application policies"],
+  ["school","School & admissions","Academic session, departments, study levels, applications and school information"],
   ["security","Account security","Change your password"]
 ];
 export default function AdminSettings() {
   const [searchParams,setSearchParams] = useSearchParams();
   const { hash } = useLocation();
   const requested = searchParams.get("tab") || (hash ? "school" : "");
-  const tab = settingGroups.some(([id])=>id===requested) ? requested : "";
+  const tab = requested==="academic"?"school":settingGroups.some(([id])=>id===requested) ? requested : "";
   const view = searchParams.get("view");
   const group = settingGroups.find(([id])=>id===tab);
   const open = (id, subview) => setSearchParams(id ? {tab:id,...(subview?{view:subview}:{})} : {});
   if(requested==="staff")return <Navigate to={portalPath("/admin/staff")+(view?"?view="+encodeURIComponent(view):"")+hash} replace/>;
   return <div className="admin-page">
-    <header className="admin-header"><span className="eyebrow">Administration</span><h1>Settings</h1><p>Set up the school here. Daily admissions, classes and results have their own workspaces.</p></header>
+    <header className="admin-header"><span className="eyebrow">Administration</span><h1>Settings</h1><p>Configure the academic year, admissions and school information in one place.</p></header>
     {!tab ? <div className="admin-settings-hub" aria-label="Settings sections">{settingGroups.map(([id,title,description])=><button type="button" key={id} className="student-card settings-hub-card" onClick={()=>open(id)}><strong>{title}</strong><span>{description}</span><span className="settings-hub-open">Open →</span></button>)}</div> : <>
       <button className="button secondary" type="button" onClick={()=>open("")}>← All settings</button>
       <section className="settings-hub-heading"><h2>{group[1]}</h2><p>{group[2]}</p></section>
-      {tab==="school" && <SchoolSettings />}
+      {tab==="school" && <AdminAcademic embedded admissionsSection={<SchoolSettings />} />}
       {tab==="security" && <><ChangePassword embedded/><Link className="button secondary" to={portalPath("/admin/audit")}>Audit history</Link></>}
-      {tab==="academic" && <AdminAcademic embedded />}
 
     </>}
   </div>;
@@ -43,6 +42,7 @@ export default function AdminSettings() {
 
 function SchoolSettings() {
   const { hash } = useLocation();
+  const currentPeriod=useCurrentAcademicSession();
   const dirtyFields = useRef(new Set());
   const [values, setValues] = useState(() => schoolSettingsFormValues());
   const [admissions, setAdmissions] = useState(null);
@@ -126,7 +126,7 @@ function SchoolSettings() {
       <section className="admissions-settings-group" aria-labelledby="admissions-settings-title">
       <header><h2 id="admissions-settings-title">Admissions setup</h2><p>Manage applications and reminders, screening fees and messages, acceptance fees, and admission letters in one place.</p></header>
       {admissions && <form className="form-panel" id="admissions-availability" onSubmit={saveAdmissions}>
-        <h3>Applications and reminders</h3>
+        <h3>Applications and reminders</h3><p><strong>Admission session:</strong> {currentPeriod.session?.name || "Select the academic session above"}. New applications use this session.</p>
         <div className="settings-field-grid">
           <label>Status<select disabled={Boolean(saving)} value={String(admissions.open)} onChange={(event) => setAdmissions({ ...admissions, open: event.target.value === "true" })}><option value="false">Admissions closed</option><option value="true">Admissions open</option></select></label>
           <label>Application form price (NGN)<input disabled={Boolean(saving)} type="number" min="0" max="10000000" step="0.01" value={admissions.applicationFee ?? ""} onChange={(event) => setAdmissions({ ...admissions, applicationFee: event.target.value === "" ? null : Number(event.target.value) })} /></label>
@@ -136,7 +136,7 @@ function SchoolSettings() {
         <p>Review the deadline before sending reminders. Replace any provisional date with the school’s official date.</p>
         {(!admissions.closingDate || admissions.closingDate < watDate()) && <div><button type="button" className="button secondary" disabled={Boolean(saving)} onClick={() => setAdmissions({ ...admissions, closingDate: exampleSubmissionDeadline() })}>Suggest a deadline 30 days from today</button></div>}
         <details className="settings-help"><summary>How these controls work</summary><p>New applicants keep the form price quoted when they register. Closing admissions stops new registrations without removing existing applicants' access. Payments use the configured online checkout; bank instructions are no longer needed here.</p></details>
-        <LoadingButton type="submit" disabled={Boolean(saving)} loading={saving === "admissions"} loadingText="Saving…">Save admissions settings</LoadingButton>
+        <LoadingButton type="submit" disabled={Boolean(saving)||currentPeriod.loading||(admissions.open&&!currentPeriod.session)} loading={saving === "admissions"} loadingText="Saving…">Save admissions settings</LoadingButton>
       </form>}
       {acceptance && <form className="form-panel" onSubmit={saveAcceptance}><h2>Acceptance fee</h2><label>Acceptance fee (NGN)<input type="number" required min="0" max="10000000" step="0.01" disabled={Boolean(saving)} value={acceptance.amount ?? ""} onChange={(event) => setAcceptance({ amount: event.target.value === "" ? null : Number(event.target.value) })} /></label><p>Applies to newly issued offers. Existing offers keep their quoted fee. Set zero only to waive the fee for new offers.</p><LoadingButton type="submit" disabled={Boolean(saving)} loading={saving === "acceptance"} loadingText="Saving…">Save acceptance fee</LoadingButton></form>}
       <AdmissionsDocumentsSettings />

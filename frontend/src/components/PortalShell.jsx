@@ -50,7 +50,7 @@ export default function PortalShell({ title, links, children, accountScope = "st
       <button type="button" className="student-logout" onClick={logout}><LogOut size={18} />Sign out</button>
     </aside>
     <div className="student-workspace" inert={open && mobile ? true : undefined}>
-      <header className="student-topbar"><button type="button" ref={trigger} className="student-menu-toggle" aria-label={`Open ${accountScope} navigation`} aria-controls="student-navigation" aria-expanded={open} onClick={() => setOpen(true)}><Menu size={22} /></button><div><strong>{title}</strong><span>{schoolInfo.shortName}</span>{sessionLabel && <span>Academic session: <Link to={portalPath("/admin/settings")+"?tab=academic"}>{sessionLabel}</Link></span>}</div><Link to={portalPath(profilePath || `/${accountScope}/profile`)} aria-label={profileLabel}><UserRound size={21} /><span>{user.name}</span></Link></header>
+      <header className="student-topbar"><button type="button" ref={trigger} className="student-menu-toggle" aria-label={`Open ${accountScope} navigation`} aria-controls="student-navigation" aria-expanded={open} onClick={() => setOpen(true)}><Menu size={22} /></button><div><strong>{title}</strong><span>{schoolInfo.shortName}</span>{sessionLabel && <span>Academic session: <Link to={portalPath("/admin/settings")+"?tab=school"}>{sessionLabel}</Link></span>}</div><Link to={portalPath(profilePath || `/${accountScope}/profile`)} aria-label={profileLabel}><UserRound size={21} /><span>{user.name}</span></Link></header>
       <main id="student-main" className={`student-main${accountScope === "admin" ? " admin-main" : ""}`} tabIndex={-1}>{children}</main>
     </div>
   </div>;

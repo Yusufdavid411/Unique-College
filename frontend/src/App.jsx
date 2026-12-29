@@ -189,7 +189,7 @@ export default function App() {
         <Route path="staff" element={<AdminStaff />} />
         <Route path="students" element={<AdminStudents />} />
         <Route path="students/:id" element={<AdminStudentRecord />} />
-        <Route path="academic" element={<Navigate to={portalPath("/admin/settings")+"?tab=academic"} replace />} />
+        <Route path="academic" element={<Navigate to={portalPath("/admin/settings")+"?tab=school"} replace />} />
         <Route path="academic-work" element={<Navigate to={portalPath("/admin/students")} replace />} />
         <Route path="academic-records" element={<Navigate to={portalPath("/admin/students")} replace />} />
         <Route path="teaching" element={<Navigate to={portalPath("/admin/timetable")} replace />} />
