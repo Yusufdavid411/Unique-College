@@ -139,8 +139,8 @@ export default function AdminUsers() {
     {notice && <p role="status" className="admin-feedback">{notice}</p>}
     <p><a href="https://staff.uniquecollegekwali.com/" target="_blank" rel="noopener noreferrer">Open staff portal</a> · Staff use the registered email and temporary password issued here.</p>
     {user?.role === "ADMIN" && <div className="staff-account-links">
-      <Link className="button secondary" to={portalPath("/admin/academic")}>Manage academic responsibilities</Link>
-      <Link className="button secondary" to={portalPath("/admin/roles")}>Manage permission roles</Link>
+      <Link className="button secondary" to={portalPath("/admin/settings")+"?tab=staff&view=appointments"}>Manage academic responsibilities</Link>
+      <Link className="button secondary" to={portalPath("/admin/settings")+"?tab=staff&view=roles"}>Manage permission roles</Link>
       <a className="button secondary" href="#department-staff-accounts">Manage department staff</a>
     </div>}
     <div className="staff-accounts">

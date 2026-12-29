@@ -29,10 +29,8 @@ import AdminGallery from "./pages/admin/AdminGallery.jsx";
 import AdminLeadership from "./pages/admin/AdminLeadership.jsx";
 import AdminMessages from "./pages/admin/AdminMessages.jsx";
 import AdminSettings from "./pages/admin/AdminSettings.jsx";
-import AdminRoles from "./pages/admin/AdminRoles.jsx";
 import AdminAudit from "./pages/admin/AdminAudit.jsx";
 import AdminEvents from "./pages/admin/AdminEvents.jsx";
-import AdminUsers from "./pages/admin/AdminUsers.jsx";
 import AdminStudents from "./pages/admin/AdminStudents.jsx";
 import Events from "./pages/public/Events.jsx";
 import Privacy from "./pages/public/Privacy.jsx";
@@ -42,17 +40,9 @@ import { canonicalPortalHref, portalPath, portalScope } from "./api/portalLinks.
 
 const DepartmentStaffWorkspace = lazy(() => import("./components/DepartmentStaffWorkspace.jsx"));
 const DepartmentStudents = lazy(() => import("./components/DepartmentStudents.jsx"));
-const SchoolFeeWorkspace = lazy(() => import("./components/SchoolFeeWorkspace.jsx"));
-const StudentFees = lazy(() => import("./pages/student/StudentFees.jsx"));
-const AdminAcademicRecords = lazy(() => import("./pages/admin/AdminAcademicRecords.jsx"));
 const StudentTranscriptRecords = lazy(() => import("./pages/student/StudentTranscriptRecords.jsx"));
 const CompletionWorkspace = lazy(() => import("./components/CompletionWorkspace.jsx"));
-const TeachingWorkspace = lazy(() => import("./components/TeachingWorkspace.jsx"));
 const TimetableWorkspace = lazy(() => import("./components/TimetableWorkspace.jsx"));
-const InstitutionalReports = lazy(() => import("./components/InstitutionalReports.jsx"));
-const AdminHostels = lazy(() => import("./pages/admin/AdminHostels.jsx"));
-const StudentHostel = lazy(() => import("./pages/student/StudentHostel.jsx"));
-const StudentAttendance = lazy(() => import("./pages/student/StudentAttendance.jsx"));
 const StudentLayout = lazy(() => import("./components/StudentLayout.jsx"));
 const StaffLogin = lazy(() => import("./pages/staff/StaffLogin.jsx"));
 const StaffLayout = lazy(() => import("./pages/staff/StaffPortal.jsx"));
@@ -69,11 +59,12 @@ const StudentAcademic = studentPage("StudentAcademic");
 const StudentRecords = studentPage("StudentRecords");
 const StudentAnnouncements = studentPage("StudentAnnouncements");
 const StudentAnnouncement = studentPage("StudentAnnouncement");
-const AdminAcademic = lazy(() => import("./pages/admin/AdminAcademic.jsx"));
 const AdminStudentRecord = lazy(() => import("./pages/admin/AdminStudentRecord.jsx"));
+const StaffAnnouncements=lazy(()=>import("./components/StaffAnnouncements.jsx"));
 const AdminAnnouncements = lazy(() => import("./pages/admin/AdminAnnouncements.jsx"));
 const AdminScreening = lazy(() => import("./pages/admin/AdminScreening.jsx"));
 const SchoolFormEditor = lazy(() => import("./components/SchoolFormEditor.jsx"));
+const StudentProgressionWorkspace = lazy(()=>import("./components/StudentProgressionWorkspace.jsx"));
 const AcademicWorkspace = lazy(() => import("./components/AcademicWorkspace.jsx"));
 const studentAcademicService = (name) => lazy(() => import("./pages/student/StudentAcademicServices.jsx").then((module) => ({ default: module[name] })));
 const StudentCourses = studentAcademicService("StudentCourseRegistration");
@@ -131,10 +122,10 @@ export default function App() {
           <Route path="profile" element={<StudentProfile />} />
           <Route path="academic" element={<StudentAcademic />} />
           <Route path="courses" element={<StudentCourses />} />
-          <Route path="attendance" element={<StudentAttendance />} />
+          <Route path="attendance" element={<Navigate to={portalPath("/student/academic")} replace />} />
           <Route path="timetable" element={<TimetableWorkspace />} />
-          <Route path="fees" element={<StudentFees />} />
-          <Route path="hostel" element={<StudentHostel />} />
+          <Route path="fees" element={<Navigate to={portalPath("/student")} replace />} />
+          <Route path="hostel" element={<Navigate to={portalPath("/student")} replace />} />
           <Route path="results" element={<StudentResults />} />
           <Route path="transcripts" element={<StudentTranscriptRecords />} />
           <Route path="cbt" element={<StudentCbt />} />
@@ -152,18 +143,20 @@ export default function App() {
           <Route path="students" element={<StaffStudents />} />
           <Route path="academic" element={<AcademicWorkspace />} />
           <Route path="completion" element={<CompletionWorkspace />} />
-          <Route path="teaching" element={<TeachingWorkspace />} />
+          <Route path="teaching" element={<Navigate to={portalPath("/staff/timetable")} replace />} />
           <Route path="department-students" element={<DepartmentStudents />} />
+          <Route path="progression" element={<StudentProgressionWorkspace mode="hod" />} />
           <Route path="departments" element={<DepartmentStaffWorkspace />} />
           <Route path="timetable" element={<TimetableWorkspace />} />
-          <Route path="fees" element={<SchoolFeeWorkspace />} />
-          <Route path="reporting" element={<InstitutionalReports />} />
+          <Route path="fees" element={<Navigate to={portalPath("/staff")} replace />} />
+          <Route path="reporting" element={<Navigate to={portalPath("/staff/department-students")} replace />} />
           <Route path="profile" element={<StaffProfile />} />
           <Route path="applications" element={<StaffPermissionRoute permissions={["applications.read"]}><AdminApplications /></StaffPermissionRoute>} />
           <Route path="screening" element={<StaffPermissionRoute permissions={["applications.read", "applications.review"]}><AdminScreening /></StaffPermissionRoute>} />
           <Route path="registry" element={<StaffPermissionRoute permissions={["students.read"]}><AdminStudents /></StaffPermissionRoute>} />
           <Route path="registry/:id" element={<StaffPermissionRoute permissions={["students.read"]}><AdminStudentRecord /></StaffPermissionRoute>} />
-          <Route path="announcements" element={<StaffPermissionRoute permissions={["announcements.manage"]}><AdminAnnouncements /></StaffPermissionRoute>} />
+          <Route path="announcements" element={<StaffAnnouncements />} />
+          <Route path="student-announcements" element={<StaffPermissionRoute permissions={["announcements.manage"]}><AdminAnnouncements /></StaffPermissionRoute>} />
           <Route path="settings" element={<StaffSettings />} />
           <Route path="security" element={<Navigate to={portalPath("/staff/settings")} replace />} />
         </Route>
@@ -186,20 +179,22 @@ export default function App() {
         <Route path="leadership" element={<AdminLeadership />} />
         <Route path="messages" element={<AdminMessages />} />
         <Route path="settings" element={<AdminSettings />} />
-        <Route path="roles" element={<AdminRoles />} />
+        <Route path="roles" element={<Navigate to={portalPath("/admin/settings")+"?tab=staff&view=roles"} replace />} />
         <Route path="audit" element={<AdminAudit />} />
         <Route path="events" element={<AdminEvents />} />
-        <Route path="users" element={<AdminUsers />} />
+        <Route path="users" element={<Navigate to={portalPath("/admin/settings")+"?tab=staff&view=accounts"} replace />} />
         <Route path="students" element={<AdminStudents />} />
         <Route path="students/:id" element={<AdminStudentRecord />} />
-        <Route path="academic" element={<AdminAcademic />} />
-        <Route path="academic-records" element={<AdminAcademicRecords />} />
-        <Route path="teaching" element={<TeachingWorkspace />} />
-          <Route path="department-students" element={<DepartmentStudents />} />
+        <Route path="academic" element={<Navigate to={portalPath("/admin/settings")+"?tab=academic"} replace />} />
+        <Route path="academic-work" element={<Navigate to={portalPath("/admin/students")} replace />} />
+        <Route path="academic-records" element={<Navigate to={portalPath("/admin/students")} replace />} />
+        <Route path="teaching" element={<Navigate to={portalPath("/admin/timetable")} replace />} />
+          <Route path="department-students" element={<Navigate to={portalPath("/admin/students")} replace />} />
+          <Route path="progression" element={<Navigate to={portalPath("/admin/students")} replace />} />
           <Route path="timetable" element={<TimetableWorkspace />} />
-          <Route path="fees" element={<SchoolFeeWorkspace />} />
-        <Route path="hostels" element={<AdminHostels />} />
-        <Route path="reporting" element={<InstitutionalReports />} />
+          <Route path="fees" element={<Navigate to={portalPath("/admin")} replace />} />
+        <Route path="hostels" element={<Navigate to={portalPath("/admin")} replace />} />
+        <Route path="reporting" element={<Navigate to={portalPath("/admin/students")} replace />} />
         <Route path="announcements" element={<AdminAnnouncements />} />
         <Route path="security" element={<Navigate to={`${portalPath("/admin/settings")}?tab=security`} replace />} />
       </Route>

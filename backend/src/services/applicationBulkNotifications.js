@@ -31,14 +31,28 @@ export function notificationAudience(application) {
 const conflict = (message, statusCode = 409) => Object.assign(new Error(message), { statusCode });
 const eventKind = (audience) => audience === "waiting" ? "APPLICATION_REMINDER" : `BULK_${audience.toUpperCase()}`;
 
-export async function bulkNotificationPreview(database, audience, now = new Date(), ids) {
+export function applicationYearRange(year) {
+  if(!year)return {};
+  const from = new Date(`${year}-01-01T00:00:00+01:00`), through = new Date(`${Number(year)+1}-01-01T00:00:00+01:00`);
+  return { createdAt:{gte:from,lt:through} };
+}
+export async function bulkNotificationPreview(database, audience, now = new Date(), ids, year, sessionId) {
+  if(year&&sessionId)throw conflict("Choose a year or one academic session.",422);
+  let registrationPeriod=applicationYearRange(year);
+  if(sessionId){
+    const session=await database.academicSession.findUnique({where:{id:sessionId},select:{startsAt:true,endsAt:true}});
+    if(!session)throw conflict("Academic session not found.",422);
+    const from=new Date(session.startsAt.toISOString().slice(0,10)+"T00:00:00+01:00");
+    const through=new Date(new Date(session.endsAt.toISOString().slice(0,10)+"T00:00:00+01:00").getTime()+86400000);
+    registrationPeriod={createdAt:{gte:from,lt:through}};
+  }
   const kind = eventKind(audience);
   const recentMessages = audience === "corrections" ? { OR: [{ kind }, { kind: "STATUS", toStatus: "RETURNED" }] } : audience === "offered" ? { OR: [{ kind }, { kind: "STATUS", toStatus: "ACCEPTED" }] } : { kind };
   const closingDate = audience === "waiting" ? (await getAdmissionsPolicy(database)).closingDate : null;
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
   if (audience === "waiting" && (!closingDate || closingDate < today)) throw conflict("Set a current or future application submission deadline in Admissions setup before sending reminders.", 422);
   const records = await database.application.findMany({
-    where: { isTest: false, ...(ids ? { id: { in: ids } } : {}), applicant: { isActive: true, role: "APPLICANT" } },
+    where: { isTest: false, ...registrationPeriod, ...(ids ? { id: { in: ids } } : {}), applicant: { isActive: true, role: "APPLICANT" } },
     select: { id: true, fullName: true, status: true, submittedAt: true, screeningStatus: true, offerResponse: true, formFeeAmount: true,
       applicant: { select: { email: true } }, payments: { select: { status: true, type: true, amount: true, currency: true, provider: true, isTest: true } },
       statusHistory: { where: { ...recentMessages, createdAt: { gte: new Date(now.getTime() - 86400000) } }, take: 1, select: { id: true } } },
@@ -54,7 +68,7 @@ export async function bulkNotificationPreview(database, audience, now = new Date
 export async function sendBulkApplicationNotification(database, input, actor, now = new Date()) {
   return database.$transaction(async (transaction) => {
     await transaction.$queryRaw`SELECT id FROM applications WHERE id IN (${Prisma.join(input.ids)}) ORDER BY id FOR UPDATE`;
-    const { recipients, subject, message, closingDate } = await bulkNotificationPreview(transaction, input.audience, now, input.ids);
+    const { recipients, subject, message, closingDate } = await bulkNotificationPreview(transaction, input.audience, now, input.ids,input.year,input.sessionId);
     if (recipients.length !== input.ids.length || closingDate !== input.closingDate) throw conflict("Recipients or the deadline changed. Preview the group again before sending.");
     const deadline = closingDate && new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "Africa/Lagos" }).format(new Date(closingDate));
     const events = recipients.map((record) => ({

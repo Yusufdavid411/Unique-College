@@ -14,6 +14,8 @@ import { useConfirmation } from "../../context/ConfirmationContext.jsx";
 import { watDate } from "../../data/admissionsExamples.js";
 import ApplicationBulkNotice from "../../components/ApplicationBulkNotice.jsx";
 import ApplicationStageAction from "../../components/ApplicationStageAction.jsx";
+import {applicationYear} from "../../api/applicationYear.js";
+import ApplicationPeriodFilter,{useApplicationPeriod} from "../../components/ApplicationPeriodFilter.jsx";
 import { matchesApplicationQueue } from "../../api/applicationQueues.js";
 import { ErrorToast } from "../../components/ToastNotifications.jsx";
 import { notify } from "../../api/notifications.js";
@@ -75,6 +77,7 @@ export default function AdminApplications() {
   const [feedback, setFeedback] = useState("");
   const [credentials, setCredentials] = useState(null);
   const [filter, setFilter] = useState("all");
+  const period=useApplicationPeriod(applications,searchParams.get("year"),searchParams.get("sessionId"));
   const [search, setSearch] = useState("");
   const [rejecting, setRejecting] = useState(false);
   const dialog = useRef(null);
@@ -225,7 +228,8 @@ export default function AdminApplications() {
     else if (!event.shiftKey && (document.activeElement === last || document.activeElement === dialog.current)) { event.preventDefault(); first?.focus(); }
   }
 
-  const visibleApplications = applications.filter((application) => matchesApplicationQueue(application, filter) && matchesDirectorySearch(search, application.fullName, application.email, application.applicationNumber, application.courseOfInterest, applicationStatusLabel(application)));
+  const yearApplications=period.visible;
+  const visibleApplications = yearApplications.filter((application) => matchesApplicationQueue(application, filter) && matchesDirectorySearch(search, application.fullName, application.email, application.applicationNumber, application.courseOfInterest, applicationStatusLabel(application)));
   async function deleteApplicantAccount(event) {
     event.preventDefault();
     if (saving || !selectedApplication?.applicant) return;
@@ -258,18 +262,19 @@ export default function AdminApplications() {
 
   return <div className="admin-page">
     <header className="admin-header"><span className="eyebrow">Admissions office</span><h1>Applications</h1><p>Review submitted applications and keep applicants informed.</p></header>
+    <ApplicationPeriodFilter period={period} disabled={saving} />
     <AdminDirectorySearch label="Search applications" placeholder="Name, email, application ID, programme or status" value={search} onChange={setSearch} />
     <ErrorToast message={feedback} />
-    <div className="review-filters" role="group" aria-label="Application queue">{Object.entries(queues).map(([value, label]) => <button key={value} type="button" aria-pressed={filter === value} onClick={() => { setFilter(value); setFeedback(""); }}>{label} ({applications.filter((application) => matchesApplicationQueue(application, value)).length})</button>)}</div>
-    {canReview && ["waiting", "corrections", "offered"].includes(filter) && <ApplicationBulkNotice key={filter} audience={filter} label={queues[filter]} />}
-    {canReview && filter === "submitted" && <ApplicationStageAction applications={visibleApplications} action="SCREENING_APPROVED" label="Accept for screening" refresh={loadApplications} />}
-    {canAdmit && filter === "passed" && <ApplicationStageAction applications={visibleApplications} action="ACCEPTED" label="Issue admission offers" refresh={loadApplications} />}
-    {canReview && filter === "screening" && <div className="form-panel"><Link className="button primary" to={portalPath(screeningPath)}>Schedule screening / record results</Link></div>}
-    {canReview && canAdmit && filter === "offered" && <ApplicationStageAction applications={visibleApplications} action="ADMITTED" label="Admit students & release letters" refresh={loadApplications} />}
+    <div className="review-filters" role="group" aria-label="Application queue">{Object.entries(queues).map(([value, label]) => <button key={value} type="button" aria-pressed={filter === value} onClick={() => { setFilter(value); setFeedback(""); }}>{label} ({yearApplications.filter((application) => matchesApplicationQueue(application, value)).length})</button>)}</div>
+    {!period.loading && canReview && ["waiting", "corrections", "offered"].includes(filter) && <ApplicationBulkNotice key={filter+period.choice} audience={filter} year={period.year} sessionId={period.sessionId} label={queues[filter]+(period.label?" ("+period.label+")":"")} />}
+    {!period.loading && canReview && filter === "submitted" && <ApplicationStageAction applications={visibleApplications} action="SCREENING_APPROVED" label="Accept for screening" refresh={loadApplications} />}
+    {!period.loading && canAdmit && filter === "passed" && <ApplicationStageAction applications={visibleApplications} action="ACCEPTED" label="Issue admission offers" refresh={loadApplications} />}
+    {canReview && filter === "screening" && <div className="form-panel"><Link className="button primary" to={portalPath(screeningPath)+(period.year?"?year="+period.year:period.sessionId?"?sessionId="+period.sessionId:"")}>Schedule screening / record results</Link></div>}
+    {!period.loading && canReview && canAdmit && filter === "offered" && <ApplicationStageAction applications={visibleApplications} action="ADMITTED" label="Admit students & release letters" refresh={loadApplications} />}
     <div className="admin-table-card"><div className="admin-table-wrap"><table className="review-queue">
       <thead><tr><th>Applicant</th><th>Programme</th><th>Submitted</th><th>Status / review</th></tr></thead>
       <tbody>{loading ? <tr><td colSpan="4">Loading applications…</td></tr> : visibleApplications.length ? visibleApplications.map((application) => <tr key={application.id}>
-        <td data-label="Applicant"><strong>{application.fullName}</strong><small>{application.applicationNumber || application.email}</small></td>
+        <td data-label="Applicant"><strong>{application.fullName}</strong><small>{application.applicationNumber || application.email}</small><small>Application year: {applicationYear(application) || "Not recorded"}</small></td>
         <td data-label="Programme">{application.courseOfInterest || "Not submitted"}</td><td data-label="Submitted">{formatDate(application.submittedAt)}</td>
         <td><button className={`review-status-button status-chip--${application.status.toLowerCase()}`} type="button" onClick={() => openApplication(application.id)} aria-label={`View status for ${application.fullName}`}><span>{applicationStatusLabel(application)}</span>{application.status === "SUBMITTED" && <small>New</small>}<span aria-hidden="true">→</span></button></td>
       </tr>) : <tr><td colSpan="4">{search.trim() ? "No applications in this queue match your search." : filter === "submitted" ? "No submitted applications are ready for review." : "No applicants in this queue."}</td></tr>}</tbody>

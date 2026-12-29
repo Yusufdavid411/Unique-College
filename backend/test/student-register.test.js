@@ -104,6 +104,10 @@ test("student register is permission-protected, read-only, paginated and isolate
     const departmentId = "22222222-2222-4222-8222-222222222222";
     assert.equal((await fetch(base + `?sessionId=${sessionId}&departmentId=${departmentId}&search=Admitted`, { headers: headers("registrar") })).status, 200);
     assert.deepEqual(calls.at(-1).where.studentProfile.is.enrolments.some, { sessionId, programme: { departmentId } });
+    const levelId="33333333-3333-4333-8333-333333333333";
+    assert.equal((await fetch(base+`?sessionId=${sessionId}&departmentId=${departmentId}&levelId=${levelId}`,{headers:headers("registrar")})).status,200);
+    assert.deepEqual(calls.at(-1).where.studentProfile.is.enrolments.some,{sessionId,levelId,programme:{departmentId}});
+    assert.equal((await fetch(base+`?sessionId=unassigned&levelId=${levelId}`,{headers:headers("registrar")})).status,422);
     assert.equal((await fetch(base + "?sessionId=unassigned", { headers: headers("registrar") })).status, 200);
     assert.deepEqual(calls.at(-1).where.AND[0].OR[1].studentProfile.is.enrolments, { none: {} });
     assert.equal((await fetch(base + `?departmentId=${departmentId}`, { headers: headers("registrar") })).status, 422);

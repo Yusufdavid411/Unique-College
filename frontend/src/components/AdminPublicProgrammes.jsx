@@ -44,10 +44,10 @@ export default function AdminPublicProgrammes() {
     } finally { setSaving(false); }
   }
   return <details className="settings-panel">
-    <summary>Public programme catalogue (website Courses)</summary>
+    <summary>Website course descriptions (optional)</summary>
     <section className="form-panel">
       <h2>Website course information</h2>
-      <p>Manage the public programme title, duration, overview and admission requirements. Publishing also adds a choice in the application form. This does not create, change or remove internal academic records, fee schedules or enrolled students.</p>
+      <p>Edit the information applicants see for the school’s offered courses, including duration and entry requirements. This is separate from individual subjects taught in class; editing website text does not change enrolled students.</p>
       <AdminNotice type={notice.type}>{notice.message}</AdminNotice>
       {loading && <p role="status">Loading programmes…</p>}
       <button type="button" className="button secondary" disabled={loading || saving} onClick={() => { clear(); load(); }}>Reload catalogue</button>

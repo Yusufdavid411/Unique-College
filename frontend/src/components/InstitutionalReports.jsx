@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { api, apiErrorMessage } from "../api/client.js";
+import { useCurrentAcademicSession } from "../context/AcademicSessionContext.jsx";
 import { ErrorToast } from "./ToastNotifications.jsx";
 
 const registrationLabel = { SUBMITTED: "Submitted", APPROVED: "Approved", RETURNED: "Returned" };
 
 export default function InstitutionalReports() {
+  const {session:currentSession}=useCurrentAcademicSession();
   const [options, setOptions] = useState(null), [optionError, setOptionError] = useState(""), [revision, setRevision] = useState(0);
   const [draft, setDraft] = useState({ sessionId: "", departmentId: "", programmeId: "", levelId: "", search: "" });
   const [applied, setApplied] = useState(null), [page, setPage] = useState(1), [report, setReport] = useState(null), [error, setError] = useState("");
@@ -27,6 +29,8 @@ export default function InstitutionalReports() {
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [applied, page, revision, options]);
+
+  useEffect(()=>{if(currentSession && options?.sessions.some(s=>s.id===currentSession.id))setDraft(old=>old.sessionId?old:{...old,sessionId:currentSession.id});},[currentSession?.id,options]);
 
   function change(key, value) {
     setDraft((current) => ({ ...current, [key]: value, ...(key === "departmentId" ? { programmeId: "" } : {}) }));

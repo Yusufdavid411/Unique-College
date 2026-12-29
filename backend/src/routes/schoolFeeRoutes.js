@@ -55,8 +55,8 @@ router.post("/admin/invoices", finance, read, manage, asyncHandler(async (req,re
   ok(res,publicInvoice(await issueSchoolFeeInvoice(prisma,req.user.id,scheduleId,enrolmentId)),"Invoice issued.");
 }));
 router.get("/admin/invoices", finance,read, asyncHandler(async (req,res) => {
-  const query = z.object({ page: z.coerce.number().int().min(1).max(10000).default(1), scheduleId: id.optional() }).strict().parse(req.query);
-  const where = query.scheduleId ? { scheduleId: query.scheduleId } : {};
+  const query = z.object({ page: z.coerce.number().int().min(1).max(10000).default(1), scheduleId: id.optional(), sessionId:id.optional() }).strict().parse(req.query);
+  const where = { ...(query.scheduleId?{scheduleId:query.scheduleId}:{}), ...(query.sessionId?{schedule:{sessionId:query.sessionId}}:{}) };
   const [items,total] = await Promise.all([
     prisma.schoolFeeInvoice.findMany({ where,include:invoiceInclude,orderBy:{issuedAt:"desc"},skip:(query.page-1)*30,take:30 }),
     prisma.schoolFeeInvoice.count({ where })

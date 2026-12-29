@@ -1,0 +1,25 @@
+.progression-workspace,
+.progression-workspace .form-panel,
+.progression-settings,
+.progression-workspace label,
+.progression-settings label,
+.progression-workspace .admin-list-item > div,
+.progression-settings .admin-list-item > div { min-width: 0; }
+.progression-workspace :is(input, textarea, select),
+.progression-settings :is(input, textarea, select) { max-width: 100%; }
+.progression-workspace .admin-list-item > div,
+.progression-settings .admin-list-item > div { display: grid; gap: 5px; overflow-wrap: anywhere; }
+.progression-workspace .admin-list-item > strong { overflow-wrap: anywhere; }
+.progression-workspace .portal-action-row,
+.progression-settings .portal-action-row { flex-wrap: wrap; gap: 8px; }
+.progression-review { scroll-margin-top: 90px; }
+.progression-choice { display: grid; border: none; padding: 0; margin: 0; gap: 16px; min-width: 0; }
+.progression-choice legend { font-weight: 700; margin-bottom: 12px; }
+.progression-choice .check-field { display: flex; align-items: flex-start; gap: 10px; }
+.progression-choice .check-field input { flex: 0 0 auto; }
+.progression-record { display: grid; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.progression-record > div { display: grid; gap: 2px; overflow-wrap: anywhere; }
+@media (max-width: 740px) {
+  .progression-workspace .admin-list-item,
+  .progression-settings .admin-list-item { flex-direction: column; align-items: stretch; }
+}

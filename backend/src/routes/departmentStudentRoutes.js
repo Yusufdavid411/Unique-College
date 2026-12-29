@@ -36,9 +36,9 @@ async function allowedDepartments(database, user) {
 }
 router.get("/options", asyncHandler(async (req, res) => ok(res, await allowedDepartments(prisma, req.user))));
 router.get("/", asyncHandler(async (req, res) => {
-  const { departmentId, search, page } = z.object({ departmentId: uuid, search: z.string().trim().max(100).default(""), page: z.coerce.number().int().min(1).max(10000).default(1) }).strict().parse(req.query);
+  const { departmentId, sessionId, levelId, search, page } = z.object({ departmentId: uuid, sessionId:uuid.optional(), levelId:uuid.optional(), search: z.string().trim().max(100).default(""), page: z.coerce.number().int().min(1).max(10000).default(1) }).strict().parse(req.query);
   if (!await departmentCourseAccess(prisma, req.user, departmentId)) throw fail("Department not assigned to you.", 403);
-  const where = { ...admitted, programme: { departmentId },
+  const where = { ...admitted, programme: { departmentId }, ...(sessionId?{sessionId}:{}), ...(levelId?{levelId}:{}),
     ...(search ? { OR: [{ student: { user: { name: { contains: search, mode: "insensitive" } } } }, { student: { application: { studentNumber: { contains: search, mode: "insensitive" } } } }] } : {}) };
   const [items, total] = await Promise.all([
     prisma.studentEnrolment.findMany({ where, select: enrolmentSelect, orderBy: [{ session: { startsAt: "desc" } }, { student: { user: { name: "asc" } } }, { id: "asc" }], skip: (page - 1) * 25, take: 25 }),

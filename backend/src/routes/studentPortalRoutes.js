@@ -7,6 +7,8 @@ import { auditedMutation } from "../services/audit.js";
 import { studentRecord, enrolmentInclude } from "../services/studentRecords.js";
 import { ok } from "../utils/apiResponse.js";
 
+import { studentAnnouncementWhere } from "../services/announcementAudience.js";
+
 const router = Router();
 router.use(requireAuth, requireRole("STUDENT"), (req, res, next) => { res.set("Cache-Control", "no-store"); next(); });
 router.use(asyncHandler(async (req, res, next) => {
@@ -59,13 +61,13 @@ router.post("/enrolments/:id/confirm", asyncHandler(async (req, res) => {
 }));
 router.get("/announcements", asyncHandler(async (req, res) => {
   const { page } = z.object({ page: z.coerce.number().int().min(1).max(10000).default(1) }).parse(req.query);
-  const where = { isPublished: true };
+  const where = studentAnnouncementWhere(req.user.id);
   const [items, total] = await prisma.$transaction([prisma.studentAnnouncement.findMany({ where, orderBy: [{ publishedAt: "desc" }, { id: "desc" }], skip: (page - 1) * 10, take: 10 }), prisma.studentAnnouncement.count({ where })]);
   ok(res, { items: items.map(({ id, title, body, publishedAt }) => ({ id, title, excerpt: body.slice(0, 180), publishedAt })), total, page });
 }));
 router.get("/announcements/:id", asyncHandler(async (req, res) => {
   const id = z.string().uuid().parse(req.params.id);
-  const item = await prisma.studentAnnouncement.findFirst({ where: { id, isPublished: true } });
+  const item = await prisma.studentAnnouncement.findFirst({ where: { id, ...studentAnnouncementWhere(req.user.id) }, select: { id: true, title: true, body: true, publishedAt: true } });
   if (!item) return res.status(404).json({ success: false, message: "Announcement not found" });
   ok(res, item);
 }));

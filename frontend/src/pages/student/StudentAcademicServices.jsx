@@ -8,7 +8,10 @@ import PrivateFilePreview from "../../components/PrivateFilePreview.jsx";
 function EnrolmentPicker({ value, onChange }) {
   const { record } = useStudent();
   const items = record.enrolments.filter((item) => item.status === "CONFIRMED");
-  const [sessionId, setSessionId] = useState("");
+  const latest = items.find(item=>item.session.isActive)||items[0];
+  const [sessionId, setSessionId] = useState(()=>latest?.session.id||"");
+  const initialized=useRef(false);
+  useEffect(()=>{if(!initialized.current&&latest){initialized.current=true;setSessionId(latest.session.id);onChange(latest.id);}},[latest?.id,onChange]);
   const sessions = [...new Map(items.map((item) => [item.session.id, item.session])).values()];
   return <section className="student-card student-field-grid">
     <label>Academic session<select value={sessionId} onChange={(event) => { setSessionId(event.target.value); onChange(""); }}><option value="">Select session</option>{sessions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>

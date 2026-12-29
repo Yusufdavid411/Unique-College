@@ -1,0 +1,13 @@
+import {useEffect,useState} from "react";
+import {api,apiErrorMessage} from "../api/client.js";
+import {notify} from "../api/notifications.js";
+export default function TimetableLecturerPicker({sessionId,semester,onAssigned,openInitially=false}){
+ const [open,setOpen]=useState(openInitially);
+ const [data,setData]=useState(null),[courseId,setCourse]=useState(""),[staffId,setStaff]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[revision,setRevision]=useState(0);
+ useEffect(()=>{if(!open)return;const controller=new AbortController();api.get("/teaching/workspace",{signal:controller.signal,notifyOnError:false}).then(({data})=>{if(!controller.signal.aborted)setData(data.data);}).catch(e=>{if(!controller.signal.aborted)setError(apiErrorMessage(e));});return()=>controller.abort();},[open,revision]);
+ useEffect(()=>{setCourse("");setStaff("");},[sessionId,semester]);
+ const courses=(data?.courses||[]).filter(c=>c.published&&c.canManage&&c.canRecord&&(!sessionId||c.session.id===sessionId)&&(!semester||c.semester===Number(semester)));
+ const course=courses.find(c=>c.id===courseId);
+ async function assign(event){event.preventDefault();if(!course||!staffId||busy)return;setBusy(true);setError("");try{await api.post("/teaching/courses/"+courseId+"/assignments",{staffId});setStaff("");setRevision(n=>n+1);onAssigned?.();notify({title:"Lecturer linked to subject",type:"info"});}catch(e){setError(apiErrorMessage(e));}finally{setBusy(false);}}
+ return <details className="student-card" open={open} onToggle={event=>setOpen(event.currentTarget.open)}><summary>Link a lecturer to a subject</summary><p>Choose a published subject and the staff member who will teach it, then add the class to the weekly table.</p>{error&&<p role="alert">{error}</p>}{!data?<p>Loading available subjects…</p>:!courses.length?<p>No active published subjects for this session yet. Add them in Academic setup.</p>:<form onSubmit={assign} className="student-form"><fieldset className="student-field-grid" disabled={busy}><label>Subject<select required value={courseId} onChange={e=>{setCourse(e.target.value);setStaff("");}}><option value="">Choose subject</option>{courses.map(c=><option key={c.id} value={c.id}>{c.code} · {c.title} · {c.level.name}</option>)}</select></label><label>Lecturer<select required disabled={!course} value={staffId} onChange={e=>setStaff(e.target.value)}><option value="">Choose staff member</option>{(data.staff||[]).filter(p=>!course?.teachingAssignments?.some(a=>a.staffId===p.id||a.staff.id===p.id)).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label></fieldset><button className="button" disabled={busy||!course||!staffId}>Link lecturer</button></form>}</details>
+}

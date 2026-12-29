@@ -1,11 +1,13 @@
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../config/prisma.js";
-import { requireAuth, requirePermission, requireAnyPermission } from "../middleware/auth.js";
+import { requireAuth, requirePermission, requireAnyPermission, requireRole } from "../middleware/auth.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { auditedMutation } from "../services/audit.js";
 import { ok } from "../utils/apiResponse.js";
 import { allocateInternalCode, departmentNameKey, normalizedAcademicName, publishedDepartmentNames, reviewPublishedDepartments } from "../services/academicNames.js";
+
+import { currentAcademicSessionKey, currentAcademicSemesterKey, readCurrentAcademicSession, readCurrentAcademicPeriod, readSemesterPeriod,semesterPeriodKey } from "../services/currentAcademicSession.js";
 
 const router = Router();
 const code = z.string().trim().min(1).max(30).transform((value) => value.toUpperCase()).pipe(z.string().regex(/^[A-Z0-9/_-]+$/));
@@ -14,7 +16,7 @@ const name = z.string().trim().min(2).max(200);
 const types = {
   departments: { model: "academicDepartment", schema: z.object({ code: optionalCode, name }).strict() },
   programmes: { model: "academicProgramme", schema: z.object({ code: optionalCode, name, departmentId: z.string().uuid() }).strict() },
-  sessions: { model: "academicSession", schema: z.object({ name, startsAt: z.coerce.date(), endsAt: z.coerce.date() }).strict().refine((value) => value.endsAt > value.startsAt, { path: ["endsAt"], message: "Session end date must follow its start date" }) },
+  sessions: { model: "academicSession", schema: z.object({ name, startsAt: z.coerce.date(), endsAt: z.coerce.date(), semesterCount:z.coerce.number().int().min(1).max(2).default(2) }).strict().refine((value) => value.endsAt > value.startsAt, { path: ["endsAt"], message: "Session end date must follow its start date" }) },
   levels: { model: "academicLevel", schema: z.object({ code: optionalCode, name }).strict() }
 };
 const serial = { isolationLevel: "Serializable", timeout: 15000 };
@@ -31,6 +33,36 @@ async function withRecordRetry(operation, generated) {
   }
 }
 router.use(requireAuth, (req, res, next) => { res.set("Cache-Control", "no-store"); next(); });
+router.get("/semester-period",requireRole("ADMIN","STAFF"),asyncHandler(async(req,res)=>{
+  const {sessionId,semester}=z.object({sessionId:z.string().uuid(),semester:z.coerce.number().int().min(1).max(2)}).strict().parse(req.query);
+  ok(res,{teachingPeriod:await readSemesterPeriod(prisma,sessionId,semester)});
+}));
+router.get("/current-session", requireRole("ADMIN","STAFF"), asyncHandler(async (req,res) => {
+  ok(res,await readCurrentAcademicPeriod(prisma));
+}));
+router.put("/current-session", requireRole("ADMIN"), requirePermission("academic.manage"), asyncHandler(async (req,res) => {
+  const {sessionId,semester,teachingPeriod} = z.object({sessionId:z.string().uuid(),semester:z.union([z.literal(1),z.literal(2),z.null()]).optional(),teachingPeriod:z.object({startsOn:z.string().date(),endsOn:z.string().date()}).strict().optional()}).strict().refine(value=>!value.teachingPeriod||Boolean(value.semester),"Select a semester before configuring teaching dates.").parse(req.body);
+  const invalidPeriod=message=>Object.assign(new Error(message),{statusCode:422});
+  const session = await auditedMutation(prisma,{actorId:req.user.id,action:"academic.current_session_changed",targetType:"academic_session",targetId:sessionId},async database=>{
+    const selected=await database.academicSession.findFirst({where:{id:sessionId,isActive:true},select:{id:true,name:true,startsAt:true,endsAt:true,isActive:true,semesterCount:true}});
+    if(!selected) throw Object.assign(new Error("Choose an active academic session."),{statusCode:422});
+    if(semester && semester>selected.semesterCount)throw invalidPeriod("That semester is not available in the selected session.");
+    if(teachingPeriod){
+      const {startsOn,endsOn}=teachingPeriod;
+      if(startsOn>endsOn||startsOn<selected.startsAt.toISOString().slice(0,10)||endsOn>selected.endsAt.toISOString().slice(0,10))throw invalidPeriod("Teaching dates must be within the session.");
+      const other=await readSemesterPeriod(database,sessionId,semester===1?2:1);
+      if(other&&(semester===1?endsOn>=other.startsOn:startsOn<=other.endsOn))throw invalidPeriod("First and second semester teaching dates must not overlap.");
+      const from=new Date(startsOn+"T00:00:00+01:00"), through=new Date(new Date(endsOn+"T00:00:00+01:00").getTime()+86400000);
+      if(await database.timetableMeeting.count({where:{cancelledAt:null,weeklyEntryId:{not:null},startsAt:{gt:new Date()},assignment:{course:{sessionId,semester}},OR:[{startsAt:{lt:from}},{endsAt:{gt:through}}]}}))throw Object.assign(new Error("Published future classes fall outside these dates. Revise the timetable before shortening its teaching period."),{statusCode:409});
+      const key=semesterPeriodKey(sessionId,semester),value=JSON.stringify({startsOn,endsOn});
+      await database.siteSetting.upsert({where:{key},create:{key,value,group:"academic"},update:{value,group:"academic"}});
+    }
+    await database.siteSetting.upsert({where:{key:currentAcademicSessionKey},update:{value:sessionId,group:"academic"},create:{key:currentAcademicSessionKey,value:sessionId,group:"academic"}});
+    if(semester!==undefined)await database.siteSetting.upsert({where:{key:currentAcademicSemesterKey},update:{value:JSON.stringify({sessionId,semester}),group:"academic"},create:{key:currentAcademicSemesterKey,value:JSON.stringify({sessionId,semester}),group:"academic"}});
+    return selected;
+  },serial);
+  ok(res,await readCurrentAcademicPeriod(prisma),"Current academic period saved. Existing academic records are unchanged.");
+}));
 router.get("/options", requireAnyPermission("students.read", "academic.manage"), asyncHandler(async (req, res) => {
   const [departments, programmes, sessions, levels] = await prisma.$transaction([
     prisma.academicDepartment.findMany({ orderBy: { name: "asc" }, take: 1000 }),
@@ -88,8 +120,16 @@ router.patch("/:type/:id", requirePermission("academic.manage"), asyncHandler(as
   const type = z.enum(["departments", "programmes", "sessions", "levels"]).parse(req.params.type);
   const id = z.string().uuid().parse(req.params.id);
   if(type==="sessions"){
-    const data=z.object({isActive:z.boolean()}).strict().parse(req.body);
-    ok(res,await auditedMutation(prisma,{actorId:req.user.id,action:`academic.${type}.${data.isActive?"enabled":"disabled"}`,targetType:"academic_record",targetId:id},database=>database[types[type].model].update({where:{id},data})),"Availability updated. Existing records are retained.");
+    const data=z.object({isActive:z.boolean().optional(),semesterCount:z.coerce.number().int().min(1).max(2).optional()}).strict().refine(value=>value.isActive!==undefined||value.semesterCount!==undefined,"Choose an update.").parse(req.body);
+    ok(res,await auditedMutation(prisma,{actorId:req.user.id,action:`academic.${type}.${data.semesterCount!==undefined?"semester_count_updated":data.isActive?"enabled":"disabled"}`,targetType:"academic_record",targetId:id},async database=>{
+      if(data.isActive===false && (await readCurrentAcademicSession(database))?.id===id)throw Object.assign(new Error("Choose another current academic session before disabling this one."),{statusCode:409});
+      if(data.semesterCount===1){
+        const current=await readCurrentAcademicPeriod(database);
+        const counts=await Promise.all([database.academicCourse.count({where:{sessionId:id,semester:2}}),database.courseRegistrationWindow.count({where:{sessionId:id,semester:2}}),database.schoolFeeSchedule.count({where:{sessionId:id,semester:2}})]);
+        if(counts.some(Boolean)||(current.session?.id===id&&current.semester===2)||await readSemesterPeriod(database,id,2))throw Object.assign(new Error("Second semester already has configuration or records. Keep both semesters to preserve the academic history."),{statusCode:409});
+      }
+      return database[types[type].model].update({where:{id},data});
+    },serial),"Availability updated. Existing records are retained.");
     return;
   }
   const input=z.object({isActive:z.boolean().optional(),name:name.optional(),code:optionalCode,revision:z.number().int().nonnegative().optional()}).strict()
@@ -122,5 +162,19 @@ router.patch("/:type/:id", requirePermission("academic.manage"), asyncHandler(as
     return model.update({where:{id},data});
   },serial),input.code===null);
   ok(res,result,"Academic record updated. Existing links and assignments are retained.");
+}));
+// Historical records are never cascaded. Even ended appointments, notices and
+// duties protect a department. Foreign keys also enforce this under concurrent writes.
+router.delete("/departments/:id", requireRole("ADMIN"), requirePermission("academic.manage"), asyncHandler(async (req,res) => {
+  const id = z.string().uuid().parse(req.params.id);
+  const { revision } = z.object({ revision: z.number().int().nonnegative() }).strict().parse(req.body);
+  const deleted = await auditedMutation(prisma, { actorId:req.user.id, action:"academic.departments.deleted", targetType:"academic_record", targetId:id }, async database => {
+    const current = await database.academicDepartment.findUnique({ where:{id}, include:{_count:{select:{programmes:true,appointments:true,staffMemberships:true,staffDuties:true,staffNotices:true,courses:true}}} });
+    if (!current) throw Object.assign(new Error("Department not found."),{statusCode:404});
+    if (current.revision !== revision) throw staleRecord();
+    if (Object.values(current._count).some(Boolean)) throw Object.assign(new Error("This department has linked academic or staff records. Disable it instead to preserve its history."), {statusCode:409});
+    return database.academicDepartment.delete({where:{id},select:{id:true}});
+  },serial);
+  ok(res,deleted,"Unused department deleted. Website course descriptions and other school records are unchanged.");
 }));
 export default router;

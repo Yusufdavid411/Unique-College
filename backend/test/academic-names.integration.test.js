@@ -18,7 +18,7 @@ test("all seven defaults are additive and name/code edits retain UUIDs and stude
  const call=(path,u,method="GET",data)=>fetch(base+path,{method,headers:{"Authorization":"Bearer "+jwt.sign({sub:u.id,version:u.sessionVersion},env.jwtSecret),"Content-Type":"application/json"},...(data?{body:JSON.stringify(data)}:{})});
  const ok=async response=>{const body=await response.json();assert.equal(response.status,200,JSON.stringify(body));return body.data;};
  try{
-   const admin=await makeUser("ADMIN"), student=await makeUser("STUDENT");
+   const admin=await makeUser("ADMIN"), student=await makeUser("STUDENT"), staff=await makeUser("STAFF");
    const opts=()=>call("/academic/options",admin);
    const reviewed=await ok(await call("/academic/departments/published-candidates",admin));
    assert.equal(reviewed.length,7);assert.ok(reviewed.every(row=>row.status==="existing"));
@@ -36,10 +36,34 @@ test("all seven defaults are additive and name/code edits retain UUIDs and stude
    assert.equal((await call("/academic/departments",admin,"POST",{name:tag.toUpperCase()+" dept"})).status,409);
    const race=await Promise.all([call("/academic/departments",admin,"POST",{name:tag+" Concurrent"}),call("/academic/departments",admin,"POST",{name:tag+" Concurrent"})]);assert.deepEqual(race.map(r=>r.status).sort(),[200,409]);
    const raced=await ok(race.find(r=>r.status===200));deptIds.push(raced.id);
+   assert.equal((await call("/academic/departments/"+raced.id,student,"DELETE",{revision:raced.revision})).status,403);
+   assert.equal((await call("/academic/departments/"+raced.id,admin,"DELETE",{revision:raced.revision+1})).status,409);
+   assert.equal((await ok(await call("/academic/departments/"+raced.id,admin,"DELETE",{revision:raced.revision}))).id,raced.id);
+   assert.equal(await prisma.academicDepartment.count({where:{id:raced.id}}),0);
+   assert.equal(await prisma.auditLog.count({where:{targetId:raced.id,action:"academic.departments.deleted"}}),1);
 
    const prog=await ok(await call("/academic/programmes",admin,"POST",{name:tag+" Programme",departmentId:d.id}));programmeIds.push(prog.id);assert.equal(prog.codeGenerated,true);
    const level=await ok(await call("/academic/levels",admin,"POST",{name:tag+" Level"}));levelIds.push(level.id);
    const session=await ok(await call("/academic/sessions",admin,"POST",{name:tag,startsAt:"2027-01-01",endsAt:"2027-12-31"}));sessions.push(session.id);
+   assert.equal(session.semesterCount,2);
+   const oneTerm=await ok(await call("/academic/sessions",admin,"POST",{name:tag+" Single term",startsAt:"2028-01-01",endsAt:"2028-12-31",semesterCount:1}));sessions.push(oneTerm.id);
+   assert.equal(oneTerm.semesterCount,1);
+   assert.equal((await call("/academic/current-session",admin,"PUT",{sessionId:oneTerm.id,semester:2})).status,422);
+   assert.equal((await ok(await call("/academic/current-session",admin))).session,null);
+   assert.equal((await call("/academic/current-session",student)).status,403);
+   assert.equal((await call("/academic/current-session",staff,"PUT",{sessionId:session.id})).status,403);
+   assert.equal((await call("/academic/current-session",admin,"PUT",{sessionId:crypto.randomUUID()})).status,422);
+   assert.equal((await ok(await call("/academic/current-session",admin,"PUT",{sessionId:session.id}))).session.id,session.id);
+   assert.equal((await ok(await call("/academic/current-session",staff))).session.id,session.id);
+   const period=await ok(await call("/academic/current-session",admin,"PUT",{sessionId:session.id,semester:2,teachingPeriod:{startsOn:"2027-07-01",endsOn:"2027-11-30"}}));
+   assert.equal(period.semester,2);assert.deepEqual(period.teachingPeriod,{startsOn:"2027-07-01",endsOn:"2027-11-30"});
+   assert.equal((await call("/academic/current-session",admin,"PUT",{sessionId:session.id,semester:1,teachingPeriod:{startsOn:"2027-02-01",endsOn:"2027-08-01"}})).status,422);
+   assert.deepEqual((await ok(await call("/academic/semester-period?sessionId="+session.id+"&semester=2",staff))).teachingPeriod,period.teachingPeriod);
+   assert.equal((await ok(await call("/academic/current-session",staff))).semester,2);
+   assert.equal((await call("/academic/current-session",admin,"PUT",{sessionId:session.id,semester:3})).status,422);
+   assert.equal((await call("/academic/sessions/"+session.id,admin,"PATCH",{semesterCount:1})).status,409);
+   assert.equal((await call("/academic/sessions/"+session.id,admin,"PATCH",{isActive:false})).status,409);
+   assert.equal((await call("/settings",admin,"POST",{key:"current_academic_session_id",value:"not-an-id"})).status,422);
    course=await ok(await call("/academic-work/courses",admin,"POST",{departmentId:d.id,programmeId:prog.id,sessionId:session.id,levelId:level.id,semester:1,code:"FIX101",title:"Fixture approved code",creditUnits:2,category:"CORE"}));
    application=await prisma.application.create({data:{applicantId:student.id,fullName:student.name,email:student.email,phoneNumber:"08000000000",status:"ADMITTED",studentNumber:tag}});
    profile=await prisma.studentProfile.create({data:{userId:student.id,applicationId:application.id}});
@@ -58,6 +82,9 @@ test("all seven defaults are additive and name/code edits retain UUIDs and stude
    assert.equal((await prisma.studentEnrolment.findUnique({where:{id:enrolment.id}})).programmeId,prog.id);
    assert.equal((await prisma.studentEnrolment.findUnique({where:{id:enrolment.id}})).levelId,level.id);
    const sameCourse=await prisma.academicCourse.findUnique({where:{id:course.id}});assert.equal(sameCourse.departmentId,d.id);assert.equal(sameCourse.code,"FIX101");
+   assert.equal((await call("/academic/departments/"+d.id,admin,"DELETE",{revision:cleared.revision})).status,409);
+   assert.equal((await prisma.academicDepartment.findUnique({where:{id:d.id}})).id,d.id);
+   assert.equal((await prisma.studentEnrolment.findUnique({where:{id:enrolment.id}})).programmeId,prog.id);
    const disabled=await ok(await patch("departments",d.id,{isActive:false}));assert.equal(disabled.isActive,false);
    assert.equal((await call("/academic/programmes",admin,"POST",{name:tag+" blocked",departmentId:d.id})).status,422);
    assert.ok(await prisma.auditLog.count({where:{actorId:admin.id,targetId:d.id,action:"academic.departments.edited"}})>=2);
@@ -82,6 +109,7 @@ test("all seven defaults are additive and name/code edits retain UUIDs and stude
      throw sentinel;
    },{timeout:15000}),error=>error===sentinel);
  }finally{
+   await prisma.siteSetting.deleteMany({where:{OR:[{key:{in:["current_academic_session_id","current_academic_semester"]}},{key:{startsWith:"academic_semester_teaching_period:"}}]}});
    if(course)await prisma.academicCourse.delete({where:{id:course.id}});
    if(enrolment)await prisma.studentEnrolment.delete({where:{id:enrolment.id}});
    if(profile)await prisma.studentProfile.delete({where:{id:profile.id}});

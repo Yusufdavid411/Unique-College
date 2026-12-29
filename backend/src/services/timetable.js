@@ -79,3 +79,36 @@ export async function managedTimetableDepartments(db, user) {
     select: { departmentId: true }
   })).map(({ departmentId }) => departmentId);
 }
+
+// Recurring rules use Lagos civil dates and minutes, not elapsed UTC weekdays.
+export function weeklyOccurrences(course, rule, now = new Date()) {
+  const day = /^\d{4}-\d{2}-\d{2}$/;
+  const time = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+  const parseDate = (s) => {
+    if (!day.test(s)) throw fail("Enter valid first and last dates.", 422);
+    const date = new Date(s + "T00:00:00Z");
+    if (!Number.isFinite(+date) || date.toISOString().slice(0,10) !== s) throw fail("Enter valid calendar dates.", 422);
+    return date;
+  };
+  const first = parseDate(rule.firstDate), last = parseDate(rule.lastDate);
+  if (+last < +first || +last - +first >= 366 * dayMs || !time.test(rule.startTime) || !time.test(rule.endTime) || rule.startTime >= rule.endTime)
+    throw fail("Choose a date range up to 366 days and an end time after the start.", 422);
+  const sessionFirst = course.session.startsAt.toISOString().slice(0,10), sessionLast = course.session.endsAt.toISOString().slice(0,10);
+  if (rule.firstDate < sessionFirst || rule.lastDate > sessionLast) throw fail("The recurring date range must be within the academic session.", 422);
+  const occurrences = [];
+  for (let cursor = +first; cursor <= +last; cursor += dayMs) {
+    const date = new Date(cursor);
+    if ((date.getUTCDay() || 7) !== rule.weekday) continue;
+    const civil = date.toISOString().slice(0,10);
+    occurrences.push(meetingInterval(course, civil + "T" + rule.startTime + ":00+01:00", civil + "T" + rule.endTime + ":00+01:00", now));
+  }
+  if (!occurrences.length) throw fail("The date range must include the selected weekday.", 422);
+  return occurrences;
+}
+
+export function recurringConflict(left, right) {
+  if (!(left.startsAt < right.endsAt && right.startsAt < left.endsAt)) return false;
+  const a = left.assignment, b = right.assignment, ca = a.course, cb = b.course;
+  return a.courseId === b.courseId || a.staffId === b.staffId || left.venueKey === right.venueKey ||
+    (ca.programmeId === cb.programmeId && ca.sessionId === cb.sessionId && ca.levelId === cb.levelId && ca.semester === cb.semester);
+}

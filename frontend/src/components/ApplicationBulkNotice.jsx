@@ -5,7 +5,7 @@ import { useConfirmation } from "../context/ConfirmationContext.jsx";
 import { ErrorToast } from "./ToastNotifications.jsx";
 import { notify } from "../api/notifications.js";
 
-export default function ApplicationBulkNotice({ audience, label }) {
+export default function ApplicationBulkNotice({ audience, label, year, sessionId }) {
   const [preview, setPreview] = useState(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -18,7 +18,7 @@ export default function ApplicationBulkNotice({ audience, label }) {
     setFeedback("");
     setPreview(null);
     try {
-      const { data } = await api.get("/applications/bulk-notifications", { params: { audience }, notifyOnError: false });
+      const { data } = await api.get("/applications/bulk-notifications", { params: { audience, ...(year?{year}:{}),...(sessionId?{sessionId}:{}) }, notifyOnError: false });
       if (!data.data.recipients.length) {
         notify({ title: "No reminders to send", message: data.data.recentlyNotified ? "This group has already received a reminder within the last 24 hours." : "No applicants currently need this reminder.", type: "info" });
         return;
@@ -38,7 +38,7 @@ export default function ApplicationBulkNotice({ audience, label }) {
     try {
       const count = preview.recipients.length;
       if (!await confirm({ title: "Send group notification?", message: `Send to ${count} applicant${count === 1 ? "" : "s"} in ${label}? This does not change application statuses.`, confirmLabel: "Send notification" })) return;
-      const { data } = await api.post("/applications/bulk-notifications", { audience, ids: preview.recipients.map(({ id }) => id), closingDate: preview.closingDate, ...(deadline ? {} : { message }) }, { timeout: 60000, notifyOnError: false });
+      const { data } = await api.post("/applications/bulk-notifications", { audience, ...(year?{year:Number(year)}:{}),...(sessionId?{sessionId}:{}), ids: preview.recipients.map(({ id }) => id), closingDate: preview.closingDate, ...(deadline ? {} : { message }) }, { timeout: 60000, notifyOnError: false });
       setPreview(null);
       notify({ title: "Reminders sent", message: `${data.data.notified} applicant(s) notified in their portal and submitted for email delivery.`, type: "info" });
     } catch (error) { setFeedback(apiErrorMessage(error)); }

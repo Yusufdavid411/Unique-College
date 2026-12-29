@@ -8,6 +8,7 @@ import { auditedMutation } from "../services/audit.js";
 import { documentsPolicyKey, screeningPolicyKey } from "../services/admissionDocuments.js";
 import { readSchoolSettings, schoolSettingGroup, schoolSettingsPatchSchema, schoolSettingsSchema, schoolSettingKeys } from "../services/schoolSettings.js";
 
+import { currentAcademicSessionKey,currentAcademicSemesterKey,semesterPeriodPrefix } from "../services/currentAcademicSession.js";
 import { publicProgrammeCatalogueKey } from "../services/publicProgrammeCatalogue.js";
 
 export const readSchoolProfile = asyncHandler(async (req, res) => {
@@ -67,6 +68,7 @@ export const listSettings = asyncHandler(async (req, res) => {
 
 export const upsertSetting = asyncHandler(async (req, res) => {
   req.body = z.object({ key: z.string().trim().min(1).max(100), value: z.string().max(10000), group: z.string().trim().max(100).optional() }).parse(req.body);
+  if (([currentAcademicSessionKey,currentAcademicSemesterKey].includes(req.body.key)||req.body.key.startsWith(semesterPeriodPrefix))) return res.status(422).json({ success: false, message: "Use Academic setup to change the current session." });
   if (req.body.key === publicProgrammeCatalogueKey) return res.status(422).json({ success: false, message: "Use the public programme catalogue controls." });
   if ([admissionsPolicyKey, acceptancePolicyKey, documentsPolicyKey, screeningPolicyKey].includes(req.body.key)) return res.status(422).json({ success: false, message: "Use the admissions controls to update this setting" });
   if (schoolSettingKeys.includes(req.body.key)) req.body.value = schoolSettingsSchema.shape[req.body.key].parse(req.body.value);

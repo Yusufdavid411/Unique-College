@@ -6,25 +6,23 @@ import PortalShell from "../../components/PortalShell.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { api } from "../../api/client.js";
 import { portalPath } from "../../api/portalLinks.js";
+import { AcademicSessionProvider } from "../../context/AcademicSessionContext.jsx";
 import { StaffWorkspaceProvider, useStaffWorkspace } from "../../context/StaffWorkspaceContext.jsx";
+import StaffAnnouncements from "../../components/StaffAnnouncements.jsx";
 import { staffCapabilities } from "../../api/staffWorkspace.js";
 
 function staffLinks(record) {
   const access = staffCapabilities(record);
   return [
     ["Dashboard", "/staff", LayoutDashboard],
-    ...(access.academic ? [["Academic workspace", "/staff/academic", BookOpen]] : []),
-    ...(access.teaching ? [["Teaching & attendance", "/staff/teaching", ClipboardCheck]] : []),
-    ...((access.teaching || access.departmentTimetable) ? [["Timetable", "/staff/timetable", CalendarDays]] : []),
-    ...(access.departmentStaff ? [["Department notices", "/staff/departments", MessageSquare]] : []),
-    ...(access.departmentStudents ? [["Department students", "/staff/department-students", Users], ["Programme completion", "/staff/completion", GraduationCap]] : []),
-    ...(access.reporting ? [["Academic reports", "/staff/reporting", ChartNoAxesCombined]] : []),
-    ...(access.advising ? [["My students", "/staff/students", Users]] : []),
+    ...(access.academic ? [["Results & exams", "/staff/academic", BookOpen]] : []),
+    ["Timetable", "/staff/timetable", CalendarDays],
+    ...(record?.departments?.some(item=>item.canManage) ? [["Department staff", "/staff/departments", MessageSquare]] : []),
+    ...(access.departmentStudents ? [["Students", "/staff/department-students", Users]] : []),
     ...(access.admissions ? [["Applications", "/staff/applications", FileCheck2]] : []),
     ...(access.screening ? [["Screening & exams", "/staff/screening", ClipboardCheck]] : []),
     ...(access.registry ? [["Student registry", "/staff/registry", Users]] : []),
-    ...(access.finance ? [["School fees", "/staff/fees", Wallet]] : []),
-    ...(access.announcements ? [["Announcements", "/staff/announcements", Bell]] : []),
+    ["Announcements", "/staff/announcements", Bell],
     ["Profile & access", "/staff/profile", UserRound], ["Settings", "/staff/settings", Settings]
   ];
 }
@@ -33,7 +31,7 @@ function StaffContent() {
   return <PortalShell title="Staff portal" accountScope="staff" links={staffLinks(record)}><Outlet /></PortalShell>;
 }
 export default function StaffLayout() {
-  return <StaffWorkspaceProvider><StaffContent /></StaffWorkspaceProvider>;
+  return <AcademicSessionProvider><StaffWorkspaceProvider><StaffContent /></StaffWorkspaceProvider></AcademicSessionProvider>;
 }
 const appointmentLabels={HOD:"Head of Department", DEPARTMENT_EXAM_OFFICER:"Department exam officer", GENERAL_EXAM_OFFICER:"General exam officer"};
 export function StaffDashboard() {
@@ -53,10 +51,10 @@ export function StaffDashboard() {
       </div>}
       {record.duties?.length > 0 && <p><strong>Assigned department duties:</strong> {record.duties.map(d => d.title + " (" + d.department.name + ")").join(" · ")}</p>}
       {access.teaching && <p><strong>{record.teachingCount}</strong> active course {record.teachingCount===1?"assignment":"assignments"}</p>}
-      {access.advising && <p><strong>{record.studentCount}</strong> active student-session {record.studentCount===1?"assignment":"assignments"}</p>}
-      {!links.length && <p>Your department has not been assigned yet. Contact the school administrator to link your existing staff account to a department.</p>}
-      <p>Each workspace uses your current school permissions. Academic and financial records are separate.</p>
+      {!departments.length && !hasSpecialResponsibilities && <p>Your department has not been assigned yet. Contact the school administrator to link your existing staff account to a department.</p>}
+      <p>Each workspace uses your current school permissions. Academic records are available according to your assigned responsibilities.</p>
     </>}</section>
+    <StaffAnnouncements compact />
     {links.length>0 && <div className="student-quick-grid">{links.map(([label,path,Icon])=><Link className="student-card" to={portalPath(path)} key={path}><Icon size={23} aria-hidden="true"/><h2>{label}</h2><span>Open</span></Link>)}</div>}
   </>;
 }

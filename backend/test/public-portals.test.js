@@ -19,6 +19,8 @@ test("public dropdown and homepage share the canonical portal list and mark pare
   assert.match(layout, /aria-controls="public-portals-menu"/);
   assert.match(layout, /aria-disabled="true"/);
   assert.match(home, /College Portals/);
+  assert.ok(home.indexOf("<LeadershipWelcome />") < home.indexOf("Available Programmes"));
+  assert.ok(home.indexOf("Available Programmes") < home.indexOf("College Portals"));
 });
 
 test("public footer groups college and portal links and reuses safe portal destinations", async () => {

@@ -2,20 +2,15 @@ import { Outlet } from "react-router-dom";
 import { CalendarDays, BedDouble, ChartNoAxesCombined, ClipboardCheck, Wallet, Images, LayoutDashboard, MessageSquare, Newspaper, Settings, Users } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
 import PortalShell from "./PortalShell.jsx";
+import "../styles/admin-settings-hub.css";
+import { AcademicSessionProvider, useCurrentAcademicSession } from "../context/AcademicSessionContext.jsx";
 
 const items = [
   ["Overview", "/admin", LayoutDashboard],
   ["Applications", "/admin/applications", Users],
   ["Screening & exams", "/admin/screening", LayoutDashboard, "applications.review"],
   ["Students", "/admin/students", Users, "students.read"],
-  ["Academic setup", "/admin/academic", LayoutDashboard, "academic.manage"],
-  ["Academic records", "/admin/academic-records", ClipboardCheck, "academic.manage"],
-  ["Teaching & attendance", "/admin/teaching", ClipboardCheck, "academic.manage"],
-  ["Department students", "/admin/department-students", Users, "academic.manage"],
   ["Teaching timetable", "/admin/timetable", CalendarDays, "academic.manage"],
-  ["School fees", "/admin/fees", Wallet, "school_fees.read"],
-  ["Academic reports", "/admin/reporting", ChartNoAxesCombined],
-  ["Hostels", "/admin/hostels", BedDouble],
   ["Announcements", "/admin/announcements", MessageSquare, "announcements.manage"],
   ["News", "/admin/news", Newspaper],
   ["Events", "/admin/events", LayoutDashboard],
@@ -23,13 +18,19 @@ const items = [
   ["Leadership", "/admin/leadership", Users],
   ["Messages", "/admin/messages", MessageSquare],
   ["Settings", "/admin/settings", Settings],
-  ["Roles", "/admin/roles", Users],
-  ["Staff accounts", "/admin/users", Users],
   ["Audit history", "/admin/audit", LayoutDashboard]
 ];
 
-export default function AdminLayout() {
+function AdminWorkspace() {
+  const {session,semester,loading}=useCurrentAcademicSession();
   const { user } = useAuth();
-  const links = items.filter(([, , , permission]) => !permission || user?.role === "ADMIN" || user?.permissions?.includes(permission));
-  return <PortalShell title="Administration" accountScope="admin" links={links} profilePath="/admin/settings" profileLabel="Open settings"><Outlet /></PortalShell>;
+  const available = items.filter(([, , , permission]) => !permission || user?.role === "ADMIN" || user?.permissions?.includes(permission));
+  const groups = [
+    {links:available.filter(([,path])=>["/admin","/admin/applications","/admin/screening","/admin/students","/admin/timetable","/admin/announcements"].includes(path))},
+    {title:"Website content",links:available.filter(([,path])=>["/admin/news","/admin/events","/admin/gallery","/admin/leadership","/admin/messages"].includes(path))},
+    {links:available.filter(([,path])=>path==="/admin/settings")}
+  ].filter(group=>group.links.length);
+  return <PortalShell title="Administration" accountScope="admin" links={available} navGroups={groups} profilePath="/admin/settings" profileLabel="Open settings" sessionLabel={loading ? "Loading academic session…" : session ? session.name+(semester?" · Semester "+semester:"") : "No current session selected"}><Outlet /></PortalShell>;
 }
+
+export default function AdminLayout(){return <AcademicSessionProvider><AdminWorkspace/></AcademicSessionProvider>;}

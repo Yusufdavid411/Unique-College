@@ -112,6 +112,7 @@ router.post("/courses", asyncHandler(async (req, res) => {
       database.academicLevel.findUnique({ where: { id: data.levelId } })
     ]);
     if (!programme?.isActive || !programme.department.isActive || programme.departmentId !== data.departmentId || !session?.isActive || !level?.isActive) throw Object.assign(new Error("Choose active academic records in this department."), { statusCode: 422 });
+    if(data.semester>session.semesterCount)throw Object.assign(new Error("That semester is not available in this session."),{statusCode:422});
     return database.academicCourse.create({ data: { ...data, createdBy: req.user.id } });
   }, { isolationLevel: "Serializable", maxWait: 10000, timeout: 25000 });
   ok(res, result, "Draft course created.");

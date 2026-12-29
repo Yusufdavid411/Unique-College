@@ -6,12 +6,14 @@ import { notify } from "../../api/notifications.js";
 import { ErrorToast } from "../../components/ToastNotifications.jsx";
 import ScreeningResultForm from "../../components/ScreeningResultForm.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
+import ApplicationPeriodFilter,{useApplicationPeriod} from "../../components/ApplicationPeriodFilter.jsx";
 import AdminDirectorySearch, { matchesDirectorySearch } from "../../components/AdminDirectorySearch.jsx";
 export default function AdminScreening() {
   const { user } = useAuth();
   const [searchParams] = useSearchParams();
   const canPublish = user?.role === "ADMIN" || user?.permissions?.includes("applications.admit");
   const [records, setRecords] = useState([]);
+  const period=useApplicationPeriod(records,searchParams.get("year"),searchParams.get("sessionId"));
   const [selected, setSelected] = useState([]);
   const [list, setList] = useState(() => searchParams.get("tab") === "invited" ? "invited" : "awaiting");
   const [search, setSearch] = useState(() => (searchParams.get("search") || "").slice(0, 100));
@@ -32,8 +34,9 @@ export default function AdminScreening() {
     return () => controller.abort();
   }, []);
   useEffect(() => { const controller = new AbortController(); setLoading(true); setSelected([]); setRecords([]); api.get("/applications", { signal: controller.signal }).then(({ data }) => { if (!controller.signal.aborted) setRecords(data.data); }).catch((failure) => { if (!controller.signal.aborted) setError(apiErrorMessage(failure)); }).finally(() => { if (!controller.signal.aborted) setLoading(false); }); return () => controller.abort(); }, [revision]);
-  const eligible = records.filter((record) => record.applicant?.isActive && record.reviewReady && record.screeningPaid && record.status === "REVIEWED" && record.screeningStatus === "APPROVED");
-  const invited = records.filter((record) => ["SCHEDULED", "PASSED", "FAILED"].includes(record.screeningStatus) && record.screeningAt);
+  const yearRecords=period.loading?[]:period.visible;
+  const eligible = yearRecords.filter((record) => record.applicant?.isActive && record.reviewReady && record.screeningPaid && record.status === "REVIEWED" && record.screeningStatus === "APPROVED");
+  const invited = yearRecords.filter((record) => ["SCHEDULED", "PASSED", "FAILED"].includes(record.screeningStatus) && record.screeningAt);
   const canReschedule = (record) => record.applicant?.isActive && record.reviewReady && record.screeningPaid && record.status === "INTERVIEW_SCHEDULED" && record.screeningStatus === "SCHEDULED";
   const matches = (record) => matchesDirectorySearch(search, record.fullName, record.email, record.applicationNumber, record.courseOfInterest, record.screeningVenue, { APPROVED: "Awaiting invitation", SCHEDULED: "Scheduled", PASSED: "Passed", FAILED: "Not successful" }[record.screeningStatus]);
   const visibleEligible = eligible.filter(matches);
@@ -86,6 +89,7 @@ export default function AdminScreening() {
   return <div className="admin-page">
     <header className="admin-header"><span className="eyebrow">Admissions office</span><h1>Entrance exams & screening</h1><p>Schedule exams, update invitations and publish individual screening results.</p></header>
     <ErrorToast message={error} />
+    <ApplicationPeriodFilter period={period} disabled={busy} onChange={()=>setSelected([])} />
     <AdminDirectorySearch label="Search screening applicants" placeholder="Name, email, application ID, programme, venue or result" value={search} onChange={(value) => { setSearch(value); setSelected([]); }} disabled={busy} />
     <div className="review-filters" role="group" aria-label="Screening applicants">
       <button type="button" aria-pressed={list === "awaiting"} disabled={busy} onClick={() => { setSelected([]); setList("awaiting"); }}>Awaiting invitation ({eligible.length})</button>

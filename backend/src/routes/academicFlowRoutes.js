@@ -21,6 +21,7 @@ router.get("/student/registration", student, asyncHandler(async (req, res) => {
   const enrolmentId = uuid.parse(req.query.enrolmentId);
   const semester = z.coerce.number().int().min(1).max(2).parse(req.query.semester);
   const enrolment = await activeEnrolment(prisma, req.user.id, enrolmentId, false);
+  if(semester>enrolment.session.semesterCount)throw fail("That semester is not available in this session.",422);
   const scope = registrationScope(enrolment, semester);
   const [window, courses, registration] = await Promise.all([
     prisma.courseRegistrationWindow.findUnique({ where: { programmeId_sessionId_levelId_semester: scope } }),
@@ -33,6 +34,7 @@ router.post("/student/registration", student, asyncHandler(async (req, res) => {
   const input = z.object({ enrolmentId: uuid, semester: semesterSchema, courseIds: z.array(uuid).min(1).max(100), version: versionSchema }).strict().parse(req.body);
   const result = await auditedMutation(prisma, { actorId: req.user.id, action: "course_registration.submitted", targetType: "course_registration" }, async (database) => {
     const enrolment = await activeEnrolment(database, req.user.id, input.enrolmentId);
+    if(input.semester>enrolment.session.semesterCount)throw fail("That semester is not available in this session.",422);
     const scope = registrationScope(enrolment, input.semester);
     const window = await database.courseRegistrationWindow.findUnique({ where: { programmeId_sessionId_levelId_semester: scope } });
     const now = new Date();
@@ -72,7 +74,8 @@ router.put("/windows", staff, asyncHandler(async (req, res) => {
   ok(res, await auditedMutation(prisma, { actorId: req.user.id, action: "course_registration.window_configured", targetType: "course_registration_window" }, async (database) => {
     const programme = await database.academicProgramme.findUnique({ where: { id: data.programmeId }, include: { department: true } });
     if (!programme?.isActive || !programme.department.isActive || !await departmentCourseAccess(database, req.user, programme.departmentId)) throw fail("Choose an active programme in your department.", 403);
-    if (!(await database.academicSession.findUnique({ where: { id: data.sessionId } }))?.isActive || !(await database.academicLevel.findUnique({ where: { id: data.levelId } }))?.isActive) throw fail("Choose an active session and level.", 422);
+    const session=await database.academicSession.findUnique({where:{id:data.sessionId}});
+    if (!session?.isActive || data.semester>session.semesterCount || !(await database.academicLevel.findUnique({ where: { id: data.levelId } }))?.isActive) throw fail("Choose an active session and level.", 422);
     const scope = { programmeId: data.programmeId, sessionId: data.sessionId, levelId: data.levelId, semester: data.semester };
     return database.courseRegistrationWindow.upsert({ where: { programmeId_sessionId_levelId_semester: scope }, create: data, update: data });
   }, { isolationLevel: "Serializable", maxWait: 10000, timeout: 25000 }));

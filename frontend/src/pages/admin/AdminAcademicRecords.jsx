@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import { api, apiErrorMessage } from "../../api/client.js";
+import { useCurrentAcademicSession } from "../../context/AcademicSessionContext.jsx";
 import { useConfirmation } from "../../context/ConfirmationContext.jsx";
 import { ErrorToast } from "../../components/ToastNotifications.jsx";
 import PrivateFilePreview from "../../components/PrivateFilePreview.jsx";
 import CompletionWorkspace from "../../components/CompletionWorkspace.jsx";
 
 const emptyPolicy = () => ({ name: "", scaleMax: "", components: [{ name: "", weight: "" }], bands: [{ label: "", minimum: "", points: "" }, { label: "", minimum: "", points: "" }], repeatRule: "" });
-function GradingPolicies() {
+export function GradingPolicies() {
+  const {session:currentSession}=useCurrentAcademicSession();
   const confirm = useConfirmation();
   const [options,setOptions] = useState(null);
   const [scope,setScope] = useState({ programmeId:"", sessionId:"" });
@@ -14,6 +16,7 @@ function GradingPolicies() {
   const [revision,setRevision] = useState(0);
   const [error,setError] = useState("");
   const [busy,setBusy] = useState(false);
+  useEffect(()=>{if(currentSession && options?.sessions.some(s=>s.id===currentSession.id))setScope(old=>old.sessionId?old:{...old,sessionId:currentSession.id});},[currentSession?.id,options]);
   const selected = options?.policies.find(item => item.programmeId === scope.programmeId && item.sessionId === scope.sessionId);
   useEffect(() => {
     const controller = new AbortController();
@@ -84,5 +87,5 @@ function TranscriptReview() {
     </>}{item.status==="ISSUED"&&<PrivateFilePreview endpoint={`/academic-records/transcripts/${item.id}/pdf`} label="Issued private transcript" buttonText="View transcript" filename="private-academic-transcript.pdf" allowDownload/>}{item.reviewNote&&<p>{item.reviewNote}</p>}</article>)}</section>;
 }
 export default function AdminAcademicRecords() {
-  return <><header className="admin-header"><h1>Academic records</h1><p>Configure school-approved grading, issue private transcripts and record verified programme completion.</p></header><GradingPolicies/><TranscriptReview/><CompletionWorkspace embedded/></>;
+  return <><header className="admin-header"><h1>Academic records</h1><p>Issue private transcripts and record verified programme completion. Grading policies are under Settings.</p></header><TranscriptReview/><CompletionWorkspace embedded/></>;
 }

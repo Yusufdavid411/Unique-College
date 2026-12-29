@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from "react";
-import { useLocation, useSearchParams } from "react-router-dom";
+import { lazy, useEffect, useRef, useState } from "react";
+import { Link,useLocation, useSearchParams } from "react-router-dom";
+import {portalPath} from "../../api/portalLinks.js";
+import "../../styles/admin-settings-hub.css";
 import AdminNotice from "../../components/AdminNotice.jsx";
 import LoadingButton from "../../components/LoadingButton.jsx";
 import ChangePassword from "../../components/ChangePassword.jsx";
@@ -11,10 +13,40 @@ import { useSchool } from "../../context/SchoolContext.jsx";
 import { schoolSettingsFormValues, schoolSettingsSections } from "../../data/schoolSettings.js";
 import { exampleSubmissionDeadline, watDate } from "../../data/admissionsExamples.js";
 
+const AdminAcademic = lazy(()=>import("./AdminAcademic.jsx"));
+const AdminUsers = lazy(()=>import("./AdminUsers.jsx"));
+const AdminRoles = lazy(()=>import("./AdminRoles.jsx"));
+const AcademicWorkspace = lazy(()=>import("../../components/AcademicWorkspace.jsx"));
+const settingGroups = [
+  ["academic","Academic setup","Departments, academic year, levels and subjects"],
+  ["staff","Staff & access","Staff accounts, academic appointments and permission roles"],
+  ["school","School & admissions","School profile, website information and application policies"],
+  ["security","Account security","Change your password"]
+];
 export default function AdminSettings() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const security = searchParams.get("tab") === "security";
-  return <div className="admin-page"><header className="admin-header"><span className="eyebrow">Administration</span><h1>Settings</h1><p>Manage admissions, school information, and account security.</p></header><div className="review-filters" role="group" aria-label="Settings sections"><button type="button" aria-pressed={!security} onClick={() => setSearchParams({})}>School settings</button><button type="button" aria-pressed={security} onClick={() => setSearchParams({ tab: "security" })}>Account security</button></div>{security ? <ChangePassword embedded /> : <SchoolSettings />}</div>;
+  const [searchParams,setSearchParams] = useSearchParams();
+  const { hash } = useLocation();
+  const requested = searchParams.get("tab") || (hash ? "school" : "");
+  const tab = settingGroups.some(([id])=>id===requested) ? requested : "";
+  const view = searchParams.get("view");
+  const group = settingGroups.find(([id])=>id===tab);
+  const open = (id, subview) => setSearchParams(id ? {tab:id,...(subview?{view:subview}:{})} : {});
+  return <div className="admin-page">
+    <header className="admin-header"><span className="eyebrow">Administration</span><h1>Settings</h1><p>Set up the school here. Daily admissions, classes and results have their own workspaces.</p></header>
+    {!tab ? <div className="admin-settings-hub" aria-label="Settings sections">{settingGroups.map(([id,title,description])=><button type="button" key={id} className="student-card settings-hub-card" onClick={()=>open(id)}><strong>{title}</strong><span>{description}</span><span className="settings-hub-open">Open →</span></button>)}</div> : <>
+      <button className="button secondary" type="button" onClick={()=>open("")}>← All settings</button>
+      <section className="settings-hub-heading"><h2>{group[1]}</h2><p>{group[2]}</p></section>
+      {tab==="school" && <SchoolSettings />}
+      {tab==="security" && <><ChangePassword embedded/><Link className="button secondary" to={portalPath("/admin/audit")}>Audit history</Link></>}
+      {tab==="academic" && <AdminAcademic embedded />}
+      {tab==="staff" && <>
+        <div className="review-filters" role="group" aria-label="Staff settings">
+          {[["accounts","Staff accounts"],["appointments","Academic appointments"],["roles","Permission roles"]].map(([id,title])=><button type="button" key={id} aria-pressed={(view||"accounts")===id} onClick={()=>open("staff",id)}>{title}</button>)}
+        </div>
+        {view==="appointments" ? <AcademicWorkspace mode="appointments" /> : view==="roles" ? <AdminRoles /> : <AdminUsers />}
+      </>}
+    </>}
+  </div>;
 }
 
 function SchoolSettings() {

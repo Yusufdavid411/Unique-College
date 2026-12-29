@@ -1,0 +1,44 @@
+.staff-announcement-items {
+  display: grid;
+  gap: 12px;
+  margin: 12px 0;
+}
+.staff-announcement-item {
+  padding: 16px;
+  border: 1px solid var(--line, #dbe4eb);
+  border-radius: 10px;
+  background: #fff;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.staff-announcement-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.staff-announcement-meta strong,
+.staff-announcement-date {
+  font-size: .875rem;
+  color: #475569;
+}
+.staff-announcement-new {
+  border-radius: 999px;
+  background: #e5f2ff;
+  color: #145184;
+  padding: 4px 10px;
+  font-size: .8rem;
+  font-weight: 700;
+}
+.staff-announcement-body {
+  white-space: pre-wrap;
+}
+.staff-announcement-item .button {
+  margin: 6px 8px 0 0;
+  white-space: normal;
+}
+.staff-announcements-count {
+  font-weight: 700;
+}

@@ -9,6 +9,7 @@ import { requestPasswordReset } from "../services/passwordReset.js";
 import { attemptStatusEmail, statusEmailConfigured } from "../services/statusEmail.js";
 import { createApplicationReminder } from "../services/applicationReminder.js";
 import { verifyReviewedDocuments } from "../services/bulkDocumentReview.js";
+import { readCurrentAcademicSession } from "../services/currentAcademicSession.js";
 import { bulkAudiences, bulkLimit, bulkNotificationPreview, sendBulkApplicationNotification } from "../services/applicationBulkNotifications.js";
 import { updateClearance } from "../controllers/handoverController.js";
 import {
@@ -29,16 +30,22 @@ const router = Router();
 
 router.post("/", (req, res) => res.status(410).json({ success: false, message: "Create an applicant account to purchase and complete your application form" }));
 router.get("/", requireAuth, requirePermission("applications.read"), listApplications);
+router.get("/registration-periods",requireAuth,requirePermission("applications.read"),asyncHandler(async(req,res)=>{
+  res.set("Cache-Control","no-store");
+  const [sessions,current]=await Promise.all([prisma.academicSession.findMany({orderBy:{startsAt:"desc"},select:{id:true,name:true,startsAt:true,endsAt:true}}),readCurrentAcademicSession(prisma)]);
+  ok(res,{sessions,currentSessionId:current?.id||null});
+}));
 const bulkAccess = [requireAuth, requirePermission("applications.read"), requirePermission("applications.review")];
 const audienceSchema = z.enum(Object.keys(bulkAudiences));
+const applicationYearSchema = z.coerce.number().int().min(1900).max(9998).optional();
 router.get("/bulk-notifications", ...bulkAccess, asyncHandler(async (req, res) => {
   res.set("Cache-Control", "no-store");
-  const preview = await bulkNotificationPreview(prisma, audienceSchema.parse(req.query.audience));
+  const preview = await bulkNotificationPreview(prisma, audienceSchema.parse(req.query.audience),new Date(),undefined,applicationYearSchema.parse(req.query.year),z.string().uuid().optional().parse(req.query.sessionId));
   ok(res, { ...preview, recipients: preview.recipients.map(({ id, fullName }) => ({ id, fullName })) });
 }));
 router.post("/bulk-notifications", ...bulkAccess, rateLimit({ windowMs: 15 * 60000, limit: 10, standardHeaders: "draft-8", legacyHeaders: false }), asyncHandler(async (req, res) => {
-  const input = z.object({ audience: audienceSchema, ids: z.array(z.string().uuid()).min(1).max(bulkLimit), closingDate: z.string().date().nullable(), message: z.string().trim().max(1500).optional() }).strict()
-    .refine(({ ids }) => new Set(ids).size === ids.length, "Recipients must be unique.").parse(req.body);
+  const input = z.object({ audience: audienceSchema, year:applicationYearSchema, sessionId:z.string().uuid().optional(), ids: z.array(z.string().uuid()).min(1).max(bulkLimit), closingDate: z.string().date().nullable(), message: z.string().trim().max(1500).optional() }).strict()
+    .refine(({ ids }) => new Set(ids).size === ids.length, "Recipients must be unique.").refine(input=>!(input.year&&input.sessionId),"Choose a year or one academic session.").parse(req.body);
   const events = await sendBulkApplicationNotification(prisma, input, req.user);
   let emailSent = 0;
   if (statusEmailConfigured()) for (const [index, event] of events.slice(0, 3).entries()) {

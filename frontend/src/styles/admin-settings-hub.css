@@ -1,0 +1,15 @@
+/* Compact, single-entry settings hub, matching the existing admin cards. */
+.admin-settings-hub { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr)); gap:14px; }
+.settings-hub-card { text-align:left; display:grid; gap:8px; align-content:start; cursor:pointer; font:inherit; color:inherit; width:100%; min-width:0; }
+.settings-hub-card strong { font-size:1.04rem; }
+.settings-hub-card span { white-space:normal; overflow-wrap:anywhere; color:var(--muted); }
+.settings-hub-card .settings-hub-open { font-weight:600; color:var(--primary,#124b40); }
+.settings-hub-heading { margin:20px 0 12px; }
+.settings-hub-heading h2 { margin:0 0 5px; }
+.settings-hub-heading p { margin:0; color:var(--muted); }
+
+.student-sidebar .admin-nav-group summary { padding:12px; border-radius:9px; cursor:pointer; color:#425c70; font-size:14px; font-weight:650; }
+.student-sidebar .admin-nav-group[open] summary { background:#f0f4f7; }
+.student-sidebar .admin-nav-group > div { padding-left:8px; display:grid; gap:2px; }
+.student-sidebar .admin-nav-group:not([open]) > div { display:none; }
+.student-sidebar .admin-nav-group a { padding:10px 12px; }

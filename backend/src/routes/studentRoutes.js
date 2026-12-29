@@ -10,17 +10,17 @@ import { academicSearch, containsSearch } from "../services/directorySearch.js";
 
 const router = Router();
 router.get("/", requireAuth, requirePermission("students.read"), asyncHandler(async (req, res) => {
-  const { page, search, sessionId, departmentId } = z.object({
+  const { page, search, sessionId, departmentId, levelId } = z.object({
     page: z.coerce.number().int().min(1).max(10000).default(1),
     search: z.string().trim().max(100).default(""),
     sessionId: z.union([z.string().uuid(), z.literal("unassigned")]).optional(),
-    departmentId: z.string().uuid().optional()
-  }).refine((query) => !query.departmentId || (query.sessionId && query.sessionId !== "unassigned"), "Choose a session before filtering by department.").parse(req.query);
+    departmentId: z.string().uuid().optional(), levelId:z.string().uuid().optional()
+  }).refine((query) => !(query.departmentId||query.levelId) || (query.sessionId && query.sessionId !== "unassigned"), "Choose a session before filtering by department or level.").parse(req.query);
   const match = containsSearch(search);
   const where = {
     status: "ADMITTED", isTest: false, applicant: { is: { role: "STUDENT" } },
     ...(sessionId === "unassigned" ? { AND: [{ OR: [{ studentProfile: { is: null } }, { studentProfile: { is: { enrolments: { none: {} } } } }] }] }
-      : sessionId ? { studentProfile: { is: { enrolments: { some: { sessionId, ...(departmentId ? { programme: { departmentId } } : {}) } } } } } : {}),
+      : sessionId ? { studentProfile: { is: { enrolments: { some: { sessionId, ...(levelId?{levelId}:{}), ...(departmentId ? { programme: { departmentId } } : {}) } } } } } : {}),
     ...(search ? { OR: [
       ...["fullName", "email", "studentNumber", "applicationNumber", "courseOfInterest"].map((field) => ({ [field]: match })),
       { applicant: { is: { OR: [{ email: match }, { portalUsername: match }, { officialEmail: match }] } } },
@@ -30,7 +30,7 @@ router.get("/", requireAuth, requirePermission("students.read"), asyncHandler(as
   const [students, total] = await prisma.$transaction([
     prisma.application.findMany({
       where,
-      select: { id: true, fullName: true, email: true, applicationNumber: true, studentNumber: true, courseOfInterest: true, admittedAt: true, applicant: { select: { portalUsername: true, isActive: true, mustChangePassword: true } } },
+      select: { id: true, fullName: true, email: true, applicationNumber: true, studentNumber: true, courseOfInterest: true, admittedAt: true, ...(sessionId&&sessionId!=="unassigned"?{studentProfile:{select:{enrolments:{where:{sessionId},select:{level:{select:{name:true}},programme:{select:{name:true,department:{select:{name:true}}}},session:{select:{name:true}}}}}}}:{}), applicant: { select: { portalUsername: true, isActive: true, mustChangePassword: true } } },
       orderBy: [{ admittedAt: "desc" }, { id: "desc" }], skip: (page - 1) * 25, take: 25
     }),
     prisma.application.count({ where })

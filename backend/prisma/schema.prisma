@@ -104,6 +104,10 @@ model User {
   departmentMemberships DepartmentStaffMembership[]
   departmentDuties DepartmentStaffDuty[]
   departmentStaffNotices DepartmentStaffNotice[]
+  timetableFeedback TimetableFeedback[]
+  announcementRecipients AnnouncementRecipient[]
+  staffAnnouncementReads StaffAnnouncementRead[]
+  staffDepartmentNoticeReads StaffDepartmentNoticeRead[]
 
   @@map("users")
 }
@@ -422,6 +426,7 @@ model AcademicDepartment {
   staffDuties DepartmentStaffDuty[]
   staffNotices DepartmentStaffNotice[]
   courses AcademicCourse[]
+  completionRecords AcademicCompletionRecord[]
   @@map("academic_departments")
 }
 
@@ -441,6 +446,7 @@ model AcademicProgramme {
   gradingPolicies AcademicGradingPolicy[]
   transcriptRequests AcademicTranscriptRequest[]
   completionRecords AcademicCompletionRecord[]
+  progressionRules AcademicProgressionRule[]
   @@index([departmentId])
   @@map("academic_programmes")
 }
@@ -451,11 +457,14 @@ model AcademicSession {
   startsAt DateTime
   endsAt DateTime
   isActive Boolean @default(true)
+  semesterCount Int @default(2)
   enrolments StudentEnrolment[]
   courses AcademicCourse[]
   registrationWindows CourseRegistrationWindow[]
   schoolFeeSchedules SchoolFeeSchedule[]
   gradingPolicies AcademicGradingPolicy[]
+  timetableFeedback TimetableFeedback[]
+  completionRecords AcademicCompletionRecord[]
   @@map("academic_sessions")
 }
 
@@ -470,6 +479,9 @@ model AcademicLevel {
   courses AcademicCourse[]
   registrationWindows CourseRegistrationWindow[]
   schoolFeeSchedules SchoolFeeSchedule[]
+  progressionRulesFrom AcademicProgressionRule[] @relation("ProgressionFromLevel")
+  progressionRulesTo AcademicProgressionRule[] @relation("ProgressionToLevel")
+  completionRecords AcademicCompletionRecord[]
   @@map("academic_levels")
 }
 
@@ -485,6 +497,7 @@ model AcademicAppointment {
   staff User @relation(fields: [staffId], references: [id], onDelete: Restrict)
   department AcademicDepartment? @relation(fields: [departmentId], references: [id], onDelete: Restrict)
   leadershipProfile LeadershipProfile?
+  progressionDecisions StudentProgressionDecision[]
   @@index([staffId, isActive])
   @@map("academic_appointments")
 }
@@ -563,6 +576,8 @@ model StudentEnrolment {
   courseRegistrations CourseRegistration[]
   schoolFeeInvoices SchoolFeeInvoice[]
   hostelAllocations HostelAllocation[]
+  progressionFrom StudentProgressionDecision? @relation("ProgressionSource")
+  progressionTo StudentProgressionDecision? @relation("ProgressionTarget")
   @@unique([studentId, sessionId])
   @@unique([id, studentId])
   @@index([programmeId])
@@ -707,9 +722,15 @@ model StudentAnnouncement {
   body String
   isPublished Boolean @default(false)
   publishedAt DateTime?
+  audience String @default("STUDENTS")
+  targetId String?
+  targetLabel String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  recipients AnnouncementRecipient[]
+  staffReads StaffAnnouncementRead[]
   @@index([isPublished, publishedAt])
+  @@index([audience, isPublished, publishedAt], map: "announcement_audience_publication_idx")
   @@map("student_announcements")
 }
 
@@ -764,6 +785,7 @@ model TeachingAssignment {
   course AcademicCourse @relation(fields: [courseId], references: [id], onDelete: Restrict)
   staff User @relation(fields: [staffId], references: [id], onDelete: Restrict)
   timetableMeetings TimetableMeeting[]
+  weeklyTimetableEntries WeeklyTimetableEntry[]
   @@unique([courseId, staffId])
   @@index([staffId, isActive])
   @@map("teaching_assignments")
@@ -794,6 +816,26 @@ model AttendanceMark {
   @@map("attendance_marks")
 }
 
+model WeeklyTimetableEntry {
+  id String @id @default(uuid())
+  assignmentId String
+  weekday Int
+  startTime String
+  endTime String
+  firstDate String
+  lastDate String
+  venue String
+  venueKey String
+  createdBy String
+  updatedAt DateTime @updatedAt
+  publishedAt DateTime?
+  publishedBy String?
+  assignment TeachingAssignment @relation(fields: [assignmentId], references: [id], onDelete: Restrict)
+  meetings TimetableMeeting[]
+  @@index([publishedAt])
+  @@map("weekly_timetable_entries")
+}
+
 model TimetableMeeting {
   id String @id @default(uuid())
   assignmentId String
@@ -809,10 +851,31 @@ model TimetableMeeting {
   cancelledBy String?
   cancelReason String?
   assignment TeachingAssignment @relation(fields: [assignmentId], references: [id], onDelete: Restrict)
+  weeklyEntryId String?
+  weeklyEntry WeeklyTimetableEntry? @relation(fields: [weeklyEntryId], references: [id], onDelete: Restrict)
+  feedback TimetableFeedback[]
+  @@index([weeklyEntryId])
   @@index([assignmentId, startsAt])
   @@index([startsAt, endsAt])
   @@index([venueKey, startsAt])
   @@map("timetable_meetings")
+}
+
+model TimetableFeedback {
+  id String @id @default(uuid())
+  staffId String
+  sessionId String
+  meetingId String?
+  message String
+  createdAt DateTime @default(now())
+  resolvedAt DateTime?
+  resolvedBy String?
+  staff User @relation(fields: [staffId], references: [id], onDelete: Restrict)
+  session AcademicSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  meeting TimetableMeeting? @relation(fields: [meetingId], references: [id], onDelete: Restrict)
+  @@index([staffId, createdAt])
+  @@index([resolvedAt, createdAt])
+  @@map("timetable_feedback")
 }
 
 model SchoolFeeSchedule {
@@ -948,6 +1011,9 @@ model AcademicCompletionRecord {
   id String @id @default(uuid())
   studentId String
   programmeId String
+  completionSessionId String?
+  completionLevelId String?
+  completionDepartmentId String?
   qualification String
   completionDate DateTime
   reviewBasis String
@@ -960,7 +1026,11 @@ model AcademicCompletionRecord {
   updatedAt DateTime @updatedAt
   student StudentProfile @relation(fields: [studentId], references: [id], onDelete: Restrict)
   programme AcademicProgramme @relation(fields: [programmeId], references: [id], onDelete: Restrict)
+  completionSession AcademicSession? @relation(fields: [completionSessionId], references: [id], onDelete: Restrict)
+  completionLevel AcademicLevel? @relation(fields: [completionLevelId], references: [id], onDelete: Restrict)
+  completionDepartment AcademicDepartment? @relation(fields: [completionDepartmentId], references: [id], onDelete: Restrict)
   @@unique([studentId, programmeId])
+  @@index([completionSessionId, completionDepartmentId, completionLevelId], map: "academic_completion_records_completion_scope_idx")
   @@index([status, updatedAt])
   @@map("academic_completion_records")
 }
@@ -1043,6 +1113,7 @@ model DepartmentStaffNotice {
   createdAt DateTime @default(now())
   department AcademicDepartment @relation(fields: [departmentId], references: [id], onDelete: Restrict)
   sender User @relation(fields: [senderId], references: [id], onDelete: Restrict)
+  staffReads StaffDepartmentNoticeRead[]
   @@index([departmentId, createdAt])
   @@map("department_staff_notices")
 }
@@ -1063,4 +1134,76 @@ model DepartmentStaffDuty {
   @@index([departmentId, endedAt])
   @@index([staffId, endedAt])
   @@map("department_staff_duties")
+}
+
+model AcademicProgressionRule {
+  id String @id @default(uuid())
+  programmeId String
+  fromLevelId String
+  toLevelId String
+  isActive Boolean @default(true)
+  updatedBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  programme AcademicProgramme @relation(fields: [programmeId], references: [id], onDelete: Restrict)
+  fromLevel AcademicLevel @relation("ProgressionFromLevel", fields: [fromLevelId], references: [id], onDelete: Restrict)
+  toLevel AcademicLevel @relation("ProgressionToLevel", fields: [toLevelId], references: [id], onDelete: Restrict)
+  @@unique([programmeId, fromLevelId])
+  @@map("academic_progression_rules")
+}
+
+model StudentProgressionDecision {
+  id String @id @default(uuid())
+  sourceEnrolmentId String @unique
+  targetEnrolmentId String @unique
+  appointmentId String
+  outcome String
+  reason String
+  decidedBy String
+  deciderName String
+  ruleVersion String?
+  decidedAt DateTime @default(now())
+  sourceEnrolment StudentEnrolment @relation("ProgressionSource", fields: [sourceEnrolmentId], references: [id], onDelete: Restrict)
+  targetEnrolment StudentEnrolment @relation("ProgressionTarget", fields: [targetEnrolmentId], references: [id], onDelete: Restrict)
+  appointment AcademicAppointment @relation(fields: [appointmentId], references: [id], onDelete: Restrict)
+  @@index([decidedAt])
+  @@index([appointmentId])
+  @@map("student_progression_decisions")
+}
+
+
+model AnnouncementRecipient {
+  announcementId String
+  userId String
+  recipientRole String
+  announcement StudentAnnouncement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([announcementId, userId])
+  @@index([userId, recipientRole], map: "announcement_recipient_user_role_idx")
+  @@map("announcement_recipients")
+}
+
+
+model StaffAnnouncementRead {
+  userId String
+  announcementId String
+  readVersion DateTime
+  readAt DateTime @default(now())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  announcement StudentAnnouncement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  @@id([userId, announcementId])
+  @@index([announcementId], map: "staff_announcement_read_notice_idx")
+  @@map("staff_announcement_reads")
+}
+
+
+model StaffDepartmentNoticeRead {
+  userId String
+  noticeId String
+  readAt DateTime @default(now())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  notice DepartmentStaffNotice @relation(fields: [noticeId], references: [id], onDelete: Cascade)
+  @@id([userId, noticeId])
+  @@index([noticeId], map: "staff_department_notice_read_notice_idx")
+  @@map("staff_department_notice_reads")
 }

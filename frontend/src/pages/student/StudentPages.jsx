@@ -8,7 +8,6 @@ import { notify } from "../../api/notifications.js";
 import { ErrorToast } from "../../components/ToastNotifications.jsx";
 import ApplicationDownloads from "../../components/ApplicationDownloads.jsx";
 import PrivateFileButton from "../../components/PrivateFileButton.jsx";
-import StudentAdvisers from "../../components/StudentAdvisers.jsx";
 import StudentRegistrationProgress from "../../components/StudentRegistrationProgress.jsx";
 
 export const dateLabel = (value) => value ? new Date(value).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" }) : "Not recorded";
@@ -16,14 +15,18 @@ export function StudentHeader({ label, title, children }) { return <header class
 
 export function StudentDashboard() {
   const { record } = useStudent();
+  const latest=record.enrolments?.find(item=>item.status==="CONFIRMED" && item.session.isActive) || record.enrolments?.find(item=>item.status==="CONFIRMED");
+  const [completion,setCompletion]=useState(null);
+  useEffect(()=>{const c=new AbortController();setCompletion(null);if(!latest)return()=>c.abort();const refresh=()=>{if(!document.hidden)api.get("/academic-records/student/records",{params:{enrolmentId:latest.id},signal:c.signal,notifyOnError:false}).then(({data})=>{if(!c.signal.aborted)setCompletion(data.data.completion);}).catch(()=>{});};refresh();const timer=window.setInterval(refresh,30000);window.addEventListener("focus",refresh);return()=>{c.abort();window.clearInterval(timer);window.removeEventListener("focus",refresh);};},[latest?.id]);
   return <>
     <StudentHeader label="Your dashboard" title={`Welcome, ${record.user.name.split(" ")[0]}`}>Your student account is active. Here is what needs your attention.</StudentHeader>
-    <section className="student-identity-card"><div className="student-monogram" aria-hidden="true">{record.user.name.split(" ").slice(0, 2).map((part) => part[0]).join("")}</div><div><span className="eyebrow">Student record</span><h2>{record.user.name}</h2><p>{record.application.studentNumber} · {record.user.portalUsername}</p></div><span className="student-badge">Admitted</span></section>
+    <section className="student-identity-card"><div className="student-monogram" aria-hidden="true">{record.user.name.split(" ").slice(0, 2).map((part) => part[0]).join("")}</div><div><span className="eyebrow">Student record</span><h2>{record.user.name}</h2><p>{record.application.studentNumber} · {record.user.portalUsername}</p></div><span className="student-badge">{completion?"Cleared graduate":"Admitted"}</span></section>
+    {completion&&<section className="student-card"><h2>Programme completed</h2><p>{completion.qualification} · Cleared on {dateLabel(completion.completionDate)}</p></section>}
+    {latest&&<section className="student-card" aria-label="Latest confirmed academic assignment"><h2>{completion?"Last academic level":"My academic level"}</h2><p><strong>{latest.level.name}</strong> · {latest.programme.department.name}</p><p>{latest.session.name} · {latest.programme.name}</p><Link to={portalPath("/student/academic")}>View academic history</Link></section>}
     <StudentRegistrationProgress />
     <div className="student-quick-grid">{[["My profile", "Keep your contact and next-of-kin information current.", "/student/profile", UserRound], ["Documents & receipts", "Access your accepted form and separate admission receipts.", "/student/records", FolderOpen], ["Academic record", "Review the programme and session assigned by the registry.", "/student/academic", GraduationCap]].map(([title, text, path, Icon]) => <Link className="student-card" to={portalPath(path)} key={path}><Icon size={23} /><h2>{title}</h2><p>{text}</p><span>Open <ArrowRight size={15} /></span></Link>)}</div>
     <StudentAnnouncements compact />
-    <StudentAdvisers />
-    <details className="student-card student-future"><summary>Other academic services</summary><p>Use the navigation for your timetable, attendance, published results with GPA/CGPA where an approved grading policy exists, school fees, transcript requests, completion and hostel allocation. Services show only records the school has configured for your account.</p></details>
+    <details className="student-card student-future"><summary>Other academic services</summary><p>Use the navigation for your timetable, published results with GPA/CGPA where an approved grading policy exists, transcript requests and completion. Services show only records the school has configured for your account.</p></details>
   </>;
 }
 

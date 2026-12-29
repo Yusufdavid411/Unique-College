@@ -5,7 +5,7 @@ import { ErrorToast } from "./ToastNotifications.jsx";
 import ResultCorrections from "./ResultCorrections.jsx";
 
 const watIso = (value) => new Date(value + "+01:00").toISOString();
-export default function AcademicOperations({ filter, programmes }) {
+export default function AcademicOperations({ filter, programmes, semester="" }) {
   const confirm = useConfirmation();
   const [record, setRecord] = useState(null);
   const [revision, setRevision] = useState(0);
@@ -43,17 +43,17 @@ export default function AcademicOperations({ filter, programmes }) {
       {record.canManage && <details><summary>Registration window & unit limits</summary><form className="student-form" onSubmit={saveWindow}>
         <fieldset className="student-field-grid" disabled={busy}>
           <label>Programme<select name="programmeId" required><option value="">Select programme</option>{programmes.filter((item) => item.departmentId === filter.departmentId).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-          <label>Semester<select name="semester"><option value={1}>First semester</option><option value={2}>Second semester</option></select></label>
+          <label>Semester<select name="semester" defaultValue={semester||"1"}><option value={1}>First semester</option><option value={2}>Second semester</option></select></label>
           <label>Opens (Nigeria/WAT)<input type="datetime-local" name="opensAt" required /></label><label>Closes (Nigeria/WAT)<input type="datetime-local" name="closesAt" required /></label>
           <label>Minimum units<input type="number" name="minUnits" min={0} max={100} required /></label><label>Maximum units<input type="number" name="maxUnits" min={1} max={100} required /></label>
         </fieldset><div><button className="button primary" type="submit" disabled={busy}>Save registration window</button></div>
-      </form>{record.windows.map((item) => <p key={item.id}>{programmes.find((programme) => programme.id === item.programmeId)?.name} · Semester {item.semester} · {item.minUnits}–{item.maxUnits} units · {new Date(item.closesAt).toLocaleDateString("en-NG")}</p>)}</details>}
+      </form>{record.windows.filter(item=>!semester||item.semester===Number(semester)).map((item) => <p key={item.id}>{programmes.find((programme) => programme.id === item.programmeId)?.name} · Semester {item.semester} · {item.minUnits}–{item.maxUnits} units · {new Date(item.closesAt).toLocaleDateString("en-NG")}</p>)}</details>}
       <details><summary>Submitted course registrations</summary><p>Latest 200 matching registrations.</p>
-        {record.registrations.map((registration) => <article className="student-card" key={registration.id}><h3>{registration.enrolment.student.user.name}</h3><p>{registration.enrolment.student.application.studentNumber} · Semester {registration.semester} · {registration.status}</p><ul>{registration.items.map((item) => <li key={item.id}>{item.code} · {item.creditUnits} units</li>)}</ul>
+        {record.registrations.filter(item=>!semester||item.semester===Number(semester)).map((registration) => <article className="student-card" key={registration.id}><h3>{registration.enrolment.student.user.name}</h3><p>{registration.enrolment.student.application.studentNumber} · Semester {registration.semester} · {registration.status}</p><ul>{registration.items.map((item) => <li key={item.id}>{item.code} · {item.creditUnits} units</li>)}</ul>
           {record.canManage && registration.status === "SUBMITTED" && <form className="student-form" onSubmit={(event) => reviewRegistration(event, registration)}><fieldset disabled={busy}><label>Decision<select name="status"><option value="APPROVED">Approve</option><option value="RETURNED">Return for corrections</option></select></label><label>Correction reason (required when returning)<textarea name="note" maxLength={1000} /></label></fieldset><div><button className="button primary" type="submit" disabled={busy}>Confirm decision</button></div></form>}
-        </article>)}{!record.registrations.length && <p>No course registrations submitted.</p>}
+        </article>)}{!record.registrations.some(item=>!semester||item.semester===Number(semester)) && <p>No course registrations submitted.</p>}
       </details>
-      <label>Course for result processing{record.canManage ? " / CBT" : ""}<select value={courseId} disabled={busy} onChange={(event) => setCourseId(event.target.value)}><option value="">Select course</option>{record.courses.map((course) => <option value={course.id} key={course.id}>{course.code} · {course.title} · Semester {course.semester}</option>)}</select></label>
+      <label>Course for result processing{record.canManage ? " / CBT" : ""}<select value={courseId} disabled={busy} onChange={(event) => setCourseId(event.target.value)}><option value="">Select course</option>{record.courses.filter(item=>!semester||item.semester===Number(semester)).map((course) => <option value={course.id} key={course.id}>{course.code} · {course.title} · Semester {course.semester}</option>)}</select></label>
       {courseId && <CourseResults key={courseId} courseId={courseId} />}
       {courseId && record.canManage && <CbtBuilder key={"cbt-" + courseId} courseId={courseId} />}
     </>}
