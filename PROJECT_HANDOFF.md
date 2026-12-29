@@ -682,3 +682,11 @@ while preserving visible existing permissions so administrators can revoke
 them deliberately. Department membership and normal role editing remain.
 Historical adviser records and their prior scoped authorization are not deleted.
 Focused UI regression test and final Vite build passed after this removal.
+
+## 29 December 2026 — integrated website and department review
+
+The responsive footer, leadership management and atomic academic appointment replacement, correctly routed public publishing and editable public programme catalogue, department staff membership/role edits and private HOD announcements/timetable links, and removal of the obsolete adviser assignment controls are combined on the existing teaching-attendance development branch. Existing individual accounts, student/enrolment history, published content, and academic/finance permissions are preserved. The new additive migrations are 202612290026_leadership_directory and 202612290028_staff_departments. No production migration, live account changes, actual file uploads, notifications or payment collection occurred.
+
+Integrated Prisma validation/generation succeeded; full numbered migration chain including both new migrations applied only to a new disposable localhost PostgreSQL 16.16 database. The initial full serial suite had 170/171 passes because the fixture guard required explicitly setting SCHOOL_FEE_PAYMENT_PROVIDER=disabled; fixed the test environment, not application behavior. The final integrated serial backend suite passed 172/172 with zero skips or failures (including role edit, membership scope, HOD replacement, publishing/photo privacy, timetable notice, and adviser UI removal). Final Vite production build passed with existing chunk-size warning; individual real local browser flows were tested at 320/390/1440, with footer additionally at 820/1040. These are local fixtures/browser emulation, not live or physical-device acceptance.
+
+Release remains approval-gated: reconcile legacy public HOD profiles with actual school appointments rather than guessing staff identities; assign actual department staff membership and school-approved policies, review backup/migration and rollback plan, deploy compatible backend before frontend, and verify authorized live accounts only after approval. The Parents Portal login/domain, archive and school mailboxes remain held.
