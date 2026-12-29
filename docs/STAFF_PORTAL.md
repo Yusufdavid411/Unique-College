@@ -75,3 +75,10 @@ authorized current staff/teaching membership remains.
 Use this additive migration, `202612290028_staff_departments`, only after the
 approved academic migration chain. No staff, assignments, notices or school data
 are seeded. No parents, mailboxes or external notifications are created.
+
+The former individual student-adviser assignment controls are removed from
+Administration → Staff accounts at the user's request. Department staff
+membership, role editing and academic appointments remain. Legacy adviser
+records and existing authorizations are unchanged; their permissions can still
+be inspected or removed on existing role configurations but are not offered for
+a new role or new assignment. No historical record is deleted.

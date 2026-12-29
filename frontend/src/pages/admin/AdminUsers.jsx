@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, apiErrorMessage } from "../../api/client.js";
 import { SendPasswordReset } from "../../components/PasswordRecovery.jsx";
-import StaffAssignments from "../../components/StaffAssignments.jsx";
 import DepartmentStaffWorkspace from "../../components/DepartmentStaffWorkspace.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 import AdminDirectorySearch from "../../components/AdminDirectorySearch.jsx";
@@ -45,7 +44,7 @@ export default function AdminUsers() {
     finally { setBusy(false); }
   }
   return <div className="admin-page">
-    <header className="admin-header"><span className="eyebrow">People</span><h1>Staff accounts</h1><p>Create staff accounts, then assign responsibilities under Roles.</p></header>
+    <header className="admin-header"><span className="eyebrow">People</span><h1>Staff accounts</h1><p>Create staff accounts, assign departments below and manage permissions under Roles.</p></header>
     {notice && <p role="status" className="admin-feedback">{notice}</p>}
     <p><a href="https://staff.uniquecollegekwali.com/" target="_blank" rel="noopener noreferrer">Open staff portal</a> · Staff use the registered email and temporary password issued here.</p>
     <div className="staff-accounts">
@@ -58,7 +57,6 @@ export default function AdminUsers() {
       </section>
       <SendPasswordReset />
       {user?.role === "ADMIN" && <DepartmentStaffWorkspace embedded />}
-      {(user?.role === "ADMIN" || user?.permissions?.includes("staff.assignments.manage")) && <StaffAssignments />}
     </div>
   </div>;
 }

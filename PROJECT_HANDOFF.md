@@ -674,3 +674,11 @@ and role-position edit, HOD notice with timetable range link, read-only member
 notice/timetable, and no document horizontal overflow at 320/390/1440 CSS
 pixels. Tests used synthetic records, not the live website or physical devices. No production DB, accounts,
 notifications, deployment, actual student data, or external email were changed.
+
+David also asked to remove the individual Student adviser assignment section
+from the admin dashboard. Removed that component and its staff-account entry,
+and omitted retired assignment-specific permissions from new role creation
+while preserving visible existing permissions so administrators can revoke
+them deliberately. Department membership and normal role editing remain.
+Historical adviser records and their prior scoped authorization are not deleted.
+Focused UI regression test and final Vite build passed after this removal.
