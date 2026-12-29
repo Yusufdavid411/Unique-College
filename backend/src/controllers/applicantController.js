@@ -14,6 +14,7 @@ import { attemptStatusEmail } from "../services/statusEmail.js";
 import { admissionProgressFor } from "../services/acceptance.js";
 import { screeningPolicy, screeningProgress } from "../services/admissionDocuments.js";
 import { applicantJourney, applicationFormMissing, applicationDocumentsMissing } from "../services/applicantJourney.js";
+import { readCurrentAcademicSession } from "../services/currentAcademicSession.js";
 import { replaceApplicationDocument } from "../services/applicationDocuments.js";
 
 const editableStatuses = ["DRAFT", "RETURNED"];
@@ -57,32 +58,35 @@ export const registerApplicant = asyncHandler(async (req, res) => {
 
   const passwordHash = await bcrypt.hash(req.body.password, 12);
   const number = applicationNumber();
-  await prisma.user.create({
-    data: {
-      name: req.body.fullName,
-      email,
-      passwordHash,
-      role: "APPLICANT",
-      application: {
-        create: {
-          applicationNumber: number,
-          formFeeAmount: req.admissionsPolicy.applicationFee,
-          fullName: req.body.fullName,
-          email,
-          phoneNumber: req.body.phoneNumber,
-          status: "DRAFT",
-          statusHistory: {
-            create: {
-              toStatus: "DRAFT",
-              note: "Applicant account created",
-              changedBy: req.body.fullName
+  await prisma.$transaction(async (database) => {
+    const intake = await readCurrentAcademicSession(database);
+    await database.user.create({
+      data: {
+        name: req.body.fullName,
+        email,
+        passwordHash,
+        role: "APPLICANT",
+        application: {
+          create: {
+            applicationNumber: number,
+            admissionSessionId: intake?.id || null,
+            formFeeAmount: req.admissionsPolicy.applicationFee,
+            fullName: req.body.fullName,
+            email,
+            phoneNumber: req.body.phoneNumber,
+            status: "DRAFT",
+            statusHistory: {
+              create: {
+                toStatus: "DRAFT",
+                note: "Applicant account created",
+                changedBy: req.body.fullName
+              }
             }
           }
         }
       }
-    }
+    });
   });
-
   const session = await loginApplicant(email, req.body.password);
   created(res, session, "Applicant account created");
 });

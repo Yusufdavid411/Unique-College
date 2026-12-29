@@ -106,7 +106,7 @@ export default function AdminScreening() {
         </div>
         {loading ? <p>Loading applicants…</p> : list === "awaiting" ? visibleEligible.length ? <div className="screening-selection">{visibleEligible.map((record) => <label className="check-field" key={record.id}>
           <input type="checkbox" checked={selected.includes(record.id)} disabled={busy} onChange={(event) => setSelected((current) => event.target.checked ? [...current, record.id] : current.filter((id) => id !== record.id))} />
-          <span><strong>{record.fullName}</strong><small>{record.applicationNumber} · Awaiting invitation</small></span>
+          <span><strong>{record.fullName}</strong><small>{record.applicationNumber} · Awaiting invitation</small><small>{period.sessions.find(s=>s.id===record.admissionSessionId)?.name || "Not assigned to a session"}</small></span>
         </label>)}</div> : <p>{search.trim() ? "No applicants in this tab match your search." : "No applicants are ready for an invitation yet. Applicants appear here after their screening fee is verified."}</p> : visibleInvited.length ? <div className="screening-invited-records">{visibleInvited.map((record) => <article className="screening-invited-card" key={record.id}>
           <label className="check-field">
             <input type="checkbox" checked={selected.includes(record.id)} disabled={busy || !canReschedule(record)} onChange={(event) => setSelected((current) => event.target.checked ? [...current, record.id] : current.filter((id) => id !== record.id))} />

@@ -20,6 +20,7 @@ export default function AdminStudents() {
   const [result, setResult] = useState({ students: [], total: 0 });
   const [query, setQuery] = useState({ page: 1, search: "", sessionId: "", departmentId: "", levelId:"" });
   const [options, setOptions] = useState(null);
+  const [unassignedCount,setUnassignedCount]=useState(null);
   const [optionsError, setOptionsError] = useState("");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
@@ -32,6 +33,7 @@ export default function AdminStudents() {
   useEffect(() => {
     const controller = new AbortController();
     setOptionsError("");
+    api.get("/students",{params:{sessionId:"unassigned",page:1},signal:controller.signal,notifyOnError:false}).then(({data})=>{if(!controller.signal.aborted)setUnassignedCount(data.data.total);}).catch(()=>{});
     api.get("/academic/options", { signal: controller.signal })
       .then(({ data }) => { if (!controller.signal.aborted) setOptions(data.data); })
       .catch((failure) => { if (!controller.signal.aborted) setOptionsError(apiErrorMessage(failure)); });
@@ -55,20 +57,21 @@ export default function AdminStudents() {
 
   return <div className="admin-page">
     <header className="admin-header"><span className="eyebrow">Student records</span><h1>Students</h1><p>Choose the academic year first. Department and level are optional filters. Open a student to review their individual details, or expand the relevant student workflow below.</p>{(!staff || user.permissions.includes("applications.read")) && <Link className="button secondary" to={portalPath(staff ? "/staff/applications" : "/admin/applications")}>Review applications</Link>}</header>
-    {!staff && options && <details className="student-card" onToggle={event => setShowDirectAdmission(event.currentTarget.open)}>
-      <summary>Add student directly</summary>
-      {showDirectAdmission && <DirectStudentAdmission options={options} defaults={query} onSaved={student => {
+    {!staff && <section className="student-card"><button className="button primary" type="button" aria-expanded={showDirectAdmission} onClick={()=>setShowDirectAdmission(value=>!value)}>{showDirectAdmission?"Close add student form":"Add student"}</button>
+      {showDirectAdmission && !options && <p>{optionsError?"Academic options could not be loaded. Retry below.":"Loading academic options…"}</p>}
+      {showDirectAdmission && options && <DirectStudentAdmission options={options} defaults={query} onSaved={student => {
         setSearch("");
         setManualSession(student.sessionId!==currentSession?.id);
         setQuery({ page: 1, search: "", sessionId: student.sessionId, departmentId: student.departmentId, levelId: student.levelId });
         setRevision(value => value + 1);
       }} />}
-    </details>}
+    </section>}
     <div className="form-panel settings-field-grid">
-      <label>Academic session<select aria-label="Academic session" value={query.sessionId} disabled={!options} onChange={(event) => {setManualSession(event.target.value!==currentSession?.id);setQuery({ page: 1, search, sessionId: event.target.value, departmentId: "", levelId:"" });}}><option value="">Choose a session</option>{options?.sessions.map((session) => <option key={session.id} value={session.id}>{session.name}</option>)}<option value="unassigned">Not yet assigned to a session</option></select></label>
+      <label>Academic session<select aria-label="Academic session" value={query.sessionId} disabled={!options} onChange={(event) => {setManualSession(event.target.value!==currentSession?.id);setQuery({ page: 1, search, sessionId: event.target.value, departmentId: "", levelId:"" });}}><option value="">Choose a session</option>{options?.sessions.map((session) => <option key={session.id} value={session.id}>{session.name}</option>)}{(unassignedCount!==0||query.sessionId==="unassigned")&&<option value="unassigned">Not yet assigned to a session{unassignedCount!==null?` (${unassignedCount})`:""}</option>}</select></label>
       <label>Department<select aria-label="Department" value={query.departmentId} disabled={!options || !query.sessionId || query.sessionId === "unassigned"} onChange={(event) => setQuery({ ...query, page: 1, departmentId: event.target.value })}><option value="">All departments</option>{options?.departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}</select></label>
       <label>Level<select aria-label="Level" value={query.levelId} disabled={!options || !query.sessionId || query.sessionId === "unassigned"} onChange={event=>setQuery({...query,page:1,levelId:event.target.value})}><option value="">All levels</option>{options?.levels.map(level=><option key={level.id} value={level.id}>{level.name}</option>)}</select></label>
     </div>
+    {options && query.sessionId && query.sessionId!=="unassigned" && (!options.levels.some(item=>item.isActive)||!options.programmes.some(item=>item.isActive)) && <AdminNotice>Configure study levels and enrolment programmes in <Link to={portalPath("/admin/settings")+"?tab=academic"}>Settings → Academic setup</Link> to assign or filter students by department and level.</AdminNotice>}
     <AdminDirectorySearch label="Search students" placeholder="Name, email, ID, programme, department or level" value={search} onChange={setSearch} onSearch={(value) => setQuery((current) => ({ ...current, page: 1, search: value }))} disabled={loading || !query.sessionId} />
     {optionsError && <><AdminNotice type="error">{optionsError}</AdminNotice><button className="button secondary" type="button" onClick={() => setRevision((value) => value + 1)}>Retry academic options</button></>}
     <AdminNotice type="error">{error}</AdminNotice>
@@ -79,7 +82,7 @@ export default function AdminStudents() {
         <tbody>{loading ? <tr><td colSpan={5}>Loading students…</td></tr> : result.students.length ? result.students.map((student) => <tr key={student.id}>
           <td data-label="Student"><Link to={portalPath(`${listPath}/${student.id}`)}><strong>{student.fullName}</strong></Link><small>{student.email}</small><small>{student.admissionSource === "DIRECT" ? "Direct admission" : student.applicationNumber}</small></td>
           <td data-label="Student number">{student.studentNumber || "Not assigned"}</td>
-          <td data-label="Department / level">{student.studentProfile?.enrolments?.[0] ? <><strong>{student.studentProfile.enrolments[0].programme.department.name}</strong><small>{student.studentProfile.enrolments[0].level.name}</small></> : student.courseOfInterest || "Not assigned"}</td>
+          <td data-label="Department / level">{student.studentProfile?.enrolments?.[0] ? <><strong>{student.studentProfile.enrolments[0].programme.department.name}</strong><small>{student.studentProfile.enrolments[0].level.name}</small></> : <><strong>{student.courseOfInterest || "Not assigned"}</strong><small>Academic department and level not yet assigned</small></>}</td>
           <td data-label="Account"><strong>{student.applicant.portalUsername || "Not assigned"}</strong><small>{student.applicant.isActive ? "Active" : "Inactive"}</small></td>
           <td data-label="Admitted">{student.admittedAt ? new Date(student.admittedAt).toLocaleDateString("en-NG") : "Not recorded"}</td>
         </tr>) : <tr><td colSpan={5}>No admitted students match these filters.</td></tr>}</tbody>

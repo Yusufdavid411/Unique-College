@@ -9,6 +9,7 @@ import { requestPasswordReset } from "../services/passwordReset.js";
 import { attemptStatusEmail, statusEmailConfigured } from "../services/statusEmail.js";
 import { createApplicationReminder } from "../services/applicationReminder.js";
 import { verifyReviewedDocuments } from "../services/bulkDocumentReview.js";
+import { assignAdmissionSession, admissionSessionAssignmentSchema, assignBulkAdmissionSession, bulkAdmissionSessionSchema } from "../services/applicationAdmissionSession.js";
 import { readCurrentAcademicSession } from "../services/currentAcademicSession.js";
 import { bulkAudiences, bulkLimit, bulkNotificationPreview, sendBulkApplicationNotification } from "../services/applicationBulkNotifications.js";
 import { updateClearance } from "../controllers/handoverController.js";
@@ -37,14 +38,15 @@ router.get("/registration-periods",requireAuth,requirePermission("applications.r
 }));
 const bulkAccess = [requireAuth, requirePermission("applications.read"), requirePermission("applications.review")];
 const audienceSchema = z.enum(Object.keys(bulkAudiences));
+const sessionFilterSchema=z.union([z.string().uuid(),z.literal("unassigned")]).optional();
 const applicationYearSchema = z.coerce.number().int().min(1900).max(9998).optional();
 router.get("/bulk-notifications", ...bulkAccess, asyncHandler(async (req, res) => {
   res.set("Cache-Control", "no-store");
-  const preview = await bulkNotificationPreview(prisma, audienceSchema.parse(req.query.audience),new Date(),undefined,applicationYearSchema.parse(req.query.year),z.string().uuid().optional().parse(req.query.sessionId));
+  const preview = await bulkNotificationPreview(prisma, audienceSchema.parse(req.query.audience),new Date(),undefined,applicationYearSchema.parse(req.query.year),sessionFilterSchema.parse(req.query.sessionId));
   ok(res, { ...preview, recipients: preview.recipients.map(({ id, fullName }) => ({ id, fullName })) });
 }));
 router.post("/bulk-notifications", ...bulkAccess, rateLimit({ windowMs: 15 * 60000, limit: 10, standardHeaders: "draft-8", legacyHeaders: false }), asyncHandler(async (req, res) => {
-  const input = z.object({ audience: audienceSchema, year:applicationYearSchema, sessionId:z.string().uuid().optional(), ids: z.array(z.string().uuid()).min(1).max(bulkLimit), closingDate: z.string().date().nullable(), message: z.string().trim().max(1500).optional() }).strict()
+  const input = z.object({ audience: audienceSchema, year:applicationYearSchema, sessionId:sessionFilterSchema, ids: z.array(z.string().uuid()).min(1).max(bulkLimit), closingDate: z.string().date().nullable(), message: z.string().trim().max(1500).optional() }).strict()
     .refine(({ ids }) => new Set(ids).size === ids.length, "Recipients must be unique.").refine(input=>!(input.year&&input.sessionId),"Choose a year or one academic session.").parse(req.body);
   const events = await sendBulkApplicationNotification(prisma, input, req.user);
   let emailSent = 0;
@@ -53,6 +55,14 @@ router.post("/bulk-notifications", ...bulkAccess, rateLimit({ windowMs: 15 * 600
     if ((await attemptStatusEmail(event.id)).status === "SENT") emailSent++;
   }
   ok(res, { notified: events.length, emailPending: events.length - emailSent });
+}));
+router.patch("/admission-session/bulk",requireAuth,requireRole("ADMIN"),asyncHandler(async(req,res)=>{
+  res.set("Cache-Control","no-store");
+  ok(res,await assignBulkAdmissionSession(prisma,bulkAdmissionSessionSchema.parse(req.body),req.user),"Admission sessions saved.");
+}));
+router.patch("/:id/admission-session",requireAuth,requireRole("ADMIN"),validate(idParamSchema),asyncHandler(async(req,res)=>{
+  res.set("Cache-Control","no-store");
+  ok(res,await assignAdmissionSession(prisma,req.params.id,admissionSessionAssignmentSchema.parse(req.body),req.user),"Admission session saved.");
 }));
 router.get("/:id", requireAuth, requirePermission("applications.read"), validate(idParamSchema), getApplication);
 router.post("/:id/reminder", requireAuth, requirePermission("applications.read"), requirePermission("applications.review"), rateLimit({ windowMs: 15 * 60000, limit: 30, standardHeaders: "draft-8", legacyHeaders: false }), validate(idParamSchema), asyncHandler(async (req, res) => {

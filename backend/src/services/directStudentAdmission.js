@@ -62,7 +62,7 @@ export async function createDirectStudentAdmission(database, actorId, input) {
     const application = await transaction.application.create({ data: {
       id: applicationId, applicantId: user.id, fullName: input.fullName, email: input.email, phoneNumber: input.phoneNumber,
       courseOfInterest: programme.name, studentNumber: credentials.studentNumber, nationality: null,
-      status: "ADMITTED", admittedAt, requiresAcceptanceForm: false, admissionSource: "DIRECT",
+      status: "ADMITTED", admittedAt, requiresAcceptanceForm: false, admissionSource: "DIRECT", admissionSessionId: session.id,
       directAdmissionReason: input.reason, directAdmittedBy: actorId
     } });
     const profile = await transaction.studentProfile.create({ data: studentProfileData(application) });

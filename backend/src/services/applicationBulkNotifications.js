@@ -40,11 +40,8 @@ export async function bulkNotificationPreview(database, audience, now = new Date
   if(year&&sessionId)throw conflict("Choose a year or one academic session.",422);
   let registrationPeriod=applicationYearRange(year);
   if(sessionId){
-    const session=await database.academicSession.findUnique({where:{id:sessionId},select:{startsAt:true,endsAt:true}});
-    if(!session)throw conflict("Academic session not found.",422);
-    const from=new Date(session.startsAt.toISOString().slice(0,10)+"T00:00:00+01:00");
-    const through=new Date(new Date(session.endsAt.toISOString().slice(0,10)+"T00:00:00+01:00").getTime()+86400000);
-    registrationPeriod={createdAt:{gte:from,lt:through}};
+    if(sessionId!=="unassigned" && !await database.academicSession.findUnique({where:{id:sessionId},select:{id:true}}))throw conflict("Academic session not found.",422);
+    registrationPeriod={admissionSessionId:sessionId==="unassigned"?null:sessionId};
   }
   const kind = eventKind(audience);
   const recentMessages = audience === "corrections" ? { OR: [{ kind }, { kind: "STATUS", toStatus: "RETURNED" }] } : audience === "offered" ? { OR: [{ kind }, { kind: "STATUS", toStatus: "ACCEPTED" }] } : { kind };

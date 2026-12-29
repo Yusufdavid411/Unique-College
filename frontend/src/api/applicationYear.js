@@ -11,10 +11,8 @@ export const matchesApplicationYear=(record,year)=>!year||applicationYear(record
 export function matchesApplicationPeriod(record,choice,sessions) {
   if(!choice)return true;
   if(choice.startsWith("year:"))return matchesApplicationYear(record,choice.slice(5));
-  const session=sessions.find(item=>item.id===choice.slice(8));
-  if(!session||!record.createdAt)return false;
-  const created=+new Date(record.createdAt);
-  const from=+new Date(session.startsAt.slice(0,10)+"T00:00:00+01:00");
-  const through=+new Date(session.endsAt.slice(0,10)+"T00:00:00+01:00")+86400000;
-  return created>=from&&created<through;
+  if(!choice.startsWith("session:"))return false;
+  const id=choice.slice(8);
+  if(id==="unassigned")return !record.admissionSessionId;
+  return Boolean(sessions.some(item=>item.id===id)&&record.admissionSessionId===id);
 }

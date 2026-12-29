@@ -1,0 +1,23 @@
+.admin-student-record { width: 100%; min-width: 0; overflow-wrap: anywhere; }
+.admin-student-record .student-field-grid > label { min-width: 0; }
+.admin-student-record .student-field-grid :is(input, select, textarea) { min-width: 0; max-width: 100%; width: 100%; }
+.admin-student-results, .admin-student-results-content,
+.admin-result-programme, .admin-result-term, .admin-result-row,
+.admin-result-row > div, .admin-result-row dl, .admin-result-row dl > div { min-width: 0; }
+.admin-student-results-content { display: grid; gap: 14px; margin-top: 12px; overflow-wrap: anywhere; }
+.admin-student-results-content > .button { justify-self: start; }
+.admin-result-programme { padding: 14px 0 2px; border-top: 1px solid var(--line); display: grid; gap: 10px; }
+.admin-result-programme > h3, .admin-result-programme > p, .admin-result-term h4, .admin-result-term p { margin: 0; }
+.admin-result-programme small, .admin-result-row small { color: var(--muted); display: block; }
+.admin-result-term { padding: 14px; border: 1px solid var(--line); border-radius: 9px; display: grid; gap: 10px; }
+.admin-result-term .student-section-heading { align-items: start; }
+.admin-result-rows { display: grid; gap: 8px; }
+.admin-result-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 12px; }
+.admin-result-row > div { display: grid; gap: 4px; justify-items: start; align-content: start; overflow-wrap: anywhere; }
+.admin-result-row dl { display: flex; flex-wrap: wrap; gap: 10px 15px; margin: 0; }
+.admin-result-row dt { color: var(--muted); font-size: .8rem; }
+.admin-result-row dd { margin: 3px 0 0; font-weight: 700; }
+@media (max-width: 620px) {
+  .admin-result-row { grid-template-columns: minmax(0, 1fr); }
+  .admin-result-term { padding: 10px; }
+}

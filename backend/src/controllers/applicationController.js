@@ -1,3 +1,4 @@
+import { admissionSessionFields } from "../services/applicationAdmissionSession.js";
 import { prisma } from "../config/prisma.js";
 import { created, ok } from "../utils/apiResponse.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
@@ -10,7 +11,7 @@ import { formAccessFor } from "../services/formAccess.js";
 import { readyForReview } from "../services/applicationReview.js";
 import { attemptStatusEmail, statusEmailConfigured } from "../services/statusEmail.js";
 import { acceptancePolicy, admissionProgressFor, admissionFailure } from "../services/acceptance.js";
-import { studentProfileData } from "../services/studentRecords.js";
+import { studentProfileData, assignEntryAcademicDetails } from "../services/studentRecords.js";
 import { studentCredentials } from "../services/studentIdentity.js";
 import { screened, documentsPolicy, validateLetterPolicy, renderAdmissionMessage, screeningPolicy, screeningProgress } from "../services/admissionDocuments.js";
 import { feeVerified } from "../services/paymentEligibility.js";
@@ -52,7 +53,9 @@ export const listApplications = asyncHandler(async (req, res) => {
   const applications = await prisma.application.findMany({
     where: { isTest: false, admissionSource: "APPLICATION", ...(status ? { status } : {}) },
     select: {
-      id: true, isTest: true, applicationNumber: true, fullName: true, email: true, status: true,
+      id: true, isTest: true, applicationNumber: true, fullName: true, email: true, status: true, admissionSessionId: true,
+      admissionSource: true, offerIssuedAt: true, admittedAt: true, screeningResultAt: true,
+      statusHistory:{where:{OR:[{kind:{in:["SCREENING_SCHEDULE","SCREENING_RESULT"]}},{toStatus:{in:["ACCEPTED","ADMITTED","REJECTED","INTERVIEW_SCHEDULED"]}}]},take:1,select:{kind:true,toStatus:true}},
       applicant: { select: { isActive: true, role: true } }, offerResponse: true,
       acceptanceFeeAmount: true, clearanceStatus: true, requiresAcceptanceForm: true, declarationAccepted: true,
       schoolForms: { select: { kind: true, status: true } }, admissionLetters: { take: 1, select: { id: true } },
@@ -64,13 +67,13 @@ export const listApplications = asyncHandler(async (req, res) => {
   });
 
   const screeningFee = (await screeningPolicy(prisma)).amount;
-  ok(res, applications.map(({ documents, schoolForms, admissionLetters, declarationAccepted, requiresAcceptanceForm, clearanceStatus, acceptanceFeeAmount, ...application }) => {
+  ok(res, applications.map(({ documents, schoolForms, admissionLetters, statusHistory, declarationAccepted, requiresAcceptanceForm, clearanceStatus, acceptanceFeeAmount, ...application }) => {
     const reviewReady = readyForReview(application);
     const activeApplicant = application.applicant?.isActive && application.applicant.role === "APPLICANT";
     const finalAdmissionReady = Boolean(activeApplicant && reviewReady && application.status === "ACCEPTED" && declarationAccepted && hasVerifiedAdmissionDocuments(documents || []) &&
       !admissionFailure({ ...application, schoolForms, admissionLetters, requiresAcceptanceForm, clearanceStatus, acceptanceFeeAmount }) && !admissionPaymentBlockerFor(application));
     const progress = applicationProgress({ ...application, documents, schoolForms, admissionLetters, declarationAccepted, requiresAcceptanceForm, clearanceStatus, acceptanceFeeAmount }, screeningFee);
-    return { ...application, ...progress, courseOfInterest: reviewReady ? application.courseOfInterest : null, reviewReady, notificationAudience: activeApplicant ? notificationAudience(application) : null, finalAdmissionReady };
+    return { ...application, ...admissionSessionFields({...application,admissionLetters,statusHistory}), ...progress, courseOfInterest: reviewReady ? application.courseOfInterest : null, reviewReady, notificationAudience: activeApplicant ? notificationAudience(application) : null, finalAdmissionReady };
   }));
 });
 
@@ -84,6 +87,7 @@ async function reviewResponse(application) {
   const reviewReady = readyForReview(application);
   const paymentConfirmed = formAccessFor(application).unlocked;
   if (!reviewReady) return {
+    ...admissionSessionFields(application), updatedAt: application.updatedAt,
     id: application.id, isTest: application.isTest, fullName: application.fullName, applicationNumber: application.applicationNumber, applicant: application.applicant,
     status: application.status, submittedAt: application.submittedAt, paymentConfirmed, reviewReady,
     reviewNote: application.reviewNote, statusHistory: application.statusHistory, emailConfigured: statusEmailConfigured(),
@@ -107,7 +111,7 @@ async function reviewResponse(application) {
     if (status === "ADMITTED") return !admissionFailure(application) && !admissionPaymentBlocker && !letterSetupBlocker;
     return true;
   });
-  return { ...application, ...applicationProgress(application, screeningFee), admission: admissionProgressFor(application), reviewReady, paymentConfirmed, screeningPaid, admissionPaymentBlocker, letterSetupBlocker, admissionDocumentsReady, acceptancePaymentRecorded, allowedStatuses, emailConfigured: statusEmailConfigured() };
+  return { ...application, ...admissionSessionFields(application), ...applicationProgress(application, screeningFee), admission: admissionProgressFor(application), reviewReady, paymentConfirmed, screeningPaid, admissionPaymentBlocker, letterSetupBlocker, admissionDocumentsReady, acceptancePaymentRecorded, allowedStatuses, emailConfigured: statusEmailConfigured() };
 }
 
 export const getApplication = asyncHandler(async (req, res) => {
@@ -191,7 +195,8 @@ export const updateApplicationStatus = asyncHandler(async (req, res) => {
       letterEventId = issued.eventId;
     }
     if (credentials) {
-      await transaction.studentProfile.upsert({ where: { userId: current.applicant.id }, update: {}, create: studentProfileData(latest) });
+      const profile=await transaction.studentProfile.upsert({ where: { userId: current.applicant.id }, update: {}, create: studentProfileData(latest) });
+      await assignEntryAcademicDetails(transaction,latest,profile,req.user.id);
       await transaction.user.update({
         where: { id: current.applicant.id },
         data: {

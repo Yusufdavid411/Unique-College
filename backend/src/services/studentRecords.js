@@ -1,7 +1,8 @@
+import { normalizedAcademicName } from "./academicNames.js";
 export const enrolmentInclude = { programme: { include: { department: true } }, session: true, level: true };
 export const studentInclude = {
   user: { select: { id: true, name: true, email: true, portalUsername: true, officialEmail: true, isActive: true, mustChangePassword: true, role: true } },
-  application: { select: { id: true, applicantId: true, isTest: true, status: true, admissionSource: true, fullName: true, dateOfBirth: true, gender: true, nationality: true, studentNumber: true, applicationNumber: true, courseOfInterest: true, admittedAt: true,
+  application: { select: { id: true, applicantId: true, isTest: true, status: true, admissionSource: true, admissionSession: {select:{id:true,name:true}}, fullName: true, dateOfBirth: true, gender: true, nationality: true, studentNumber: true, applicationNumber: true, courseOfInterest: true, admittedAt: true,
     offerResponse: true, acceptanceFeeAmount: true, schoolForms: true, admissionLetters: { orderBy: { version: "desc" }, take: 1 },
     documents: { where: { supersededAt: null }, select: { id: true, type: true, label: true, path: true, reviewStatus: true } },
     payments: { where: { status: "VERIFIED" }, select: { id: true, type: true, amount: true, currency: true, reference: true, status: true, isTest: true, paidAt: true } } } },
@@ -18,4 +19,16 @@ export async function studentRecord(database, where, { includeDirectReason = fal
 export function studentProfileData(application) {
   return { userId: application.applicantId, applicationId: application.id, phoneNumber: application.phoneNumber, address: application.permanentAddress || application.address,
     guardianName: application.guardianName, guardianRelationship: application.guardianRelationship, guardianPhone: application.guardianPhone, guardianAddress: application.guardianAddress };
+}
+
+// A matching configured programme and 100 Level are required; never guess an ambiguous academic record.
+export async function assignEntryAcademicDetails(database, application, profile, actorId) {
+  if (!application.admissionSessionId || !application.courseOfInterest) return null;
+  const session=await database.academicSession.findUnique({where:{id:application.admissionSessionId},select:{id:true,isActive:true}});
+  if(!session?.isActive)return null;
+  const [levels,programmes]=await Promise.all([database.academicLevel.findMany({where:{isActive:true},select:{id:true,name:true}}),database.academicProgramme.findMany({where:{isActive:true,department:{isActive:true}},select:{id:true,name:true}})]);
+  const entry=levels.filter(row=>normalizedAcademicName(row.name)==="100 level");
+  const matches=programmes.filter(row=>normalizedAcademicName(row.name)===normalizedAcademicName(application.courseOfInterest));
+  if(entry.length!==1||matches.length!==1)return null;
+  return database.studentEnrolment.upsert({where:{studentId_sessionId:{studentId:profile.id,sessionId:session.id}},update:{},create:{studentId:profile.id,sessionId:session.id,programmeId:matches[0].id,levelId:entry[0].id,assignedBy:actorId}});
 }

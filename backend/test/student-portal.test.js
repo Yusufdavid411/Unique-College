@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { studentPortalHref, portalScope, portalPath, canonicalPortalHref } from "../../frontend/src/api/portalLinks.js";
 import { scopeForUser, sessionScope, saveSession, clearSession, sessionToken } from "../../frontend/src/api/session.js";
-import { studentProfileData } from "../src/services/studentRecords.js";
+import { studentProfileData, assignEntryAcademicDetails } from "../src/services/studentRecords.js";
 
 test("student domains and session storage stay distinct from applicant and administrator access", () => {
   const host = "portal.uniquecollegekwali.com";
@@ -74,4 +74,11 @@ test("staff timetable presents only the published master and feedback, not dated
   assert.match(staff, /WeeklyTimetableMaster/);
   assert.match(staff, /TimetableFeedback admin=\{false\}/);
   assert.doesNotMatch(staff, /Advanced dated timetable filters|This week|Previous week|Next week|Edit class|Cancel class/);
+});
+
+test("entry-level assignment requires one exact active programme and configured 100 Level", async()=>{
+  let created;const db={academicSession:{findUnique:async()=>({id:"s",isActive:true})},academicLevel:{findMany:async()=>[{id:"level",name:"100 Level"}]},academicProgramme:{findMany:async()=>[{id:"programme",name:"Verified programme"}]},studentEnrolment:{upsert:async data=>(created=data)}};
+  assert.equal(await assignEntryAcademicDetails(db,{admissionSessionId:"s",courseOfInterest:"Not configured"},{id:"student"},"admin"),null);
+  await assignEntryAcademicDetails(db,{admissionSessionId:"s",courseOfInterest:"Verified programme"},{id:"student"},"admin");
+  assert.deepEqual(created.create,{studentId:"student",sessionId:"s",programmeId:"programme",levelId:"level",assignedBy:"admin"});assert.deepEqual(created.update,{});
 });

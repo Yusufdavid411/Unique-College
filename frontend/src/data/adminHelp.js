@@ -136,7 +136,7 @@ export const adminHelp = [
         summary: "Filter by registration year or academic session and take the next approved action.",
         keywords: "find search filter applicant application queue year session submitted corrections document review payment status admission",
         steps: [
-          "Open Applications. Choose Application year or session; this filters the actual application registration date, not the student's eventual enrolment.",
+          "Open Applications. Choose Academic session, All applications or Not assigned to a session. Each applicant belongs to their explicitly recorded admission session. For older unassigned applications, open the application and confirm the correct admission session. Add earlier or future sessions in Settings → Academic setup.",
           "Choose the appropriate queue such as Submitted applications, Corrections required, In screening or Admission offered. Open the applicant's status to inspect their submission.",
           "Review documents and verified payments, then use the displayed Next action. Request corrections or reject only after real review; do not mark a payment verified without the approved evidence."
         ],
@@ -184,7 +184,7 @@ export const adminHelp = [
         summary: "Create a student account and confirmed academic record for a college-approved exception.",
         keywords: "direct admission direct register add student manually exceptional bypass applicant form new student password approved",
         steps: [
-          "Open Students and expand Add student directly. Use this only for an exceptional admission already verified and approved by the college, not to bypass the normal applicant process.",
+          "Open Students and expand Add student. Use this only for an exceptional admission already verified and approved by the college, not to bypass the normal applicant process.",
           "Enter full name, email, contact phone, and active Department, Programme, Academic session and Level. Add the real institutional approval reference or reason, verify the person, then deliberately confirm. Existing applicant accounts are blocked; use their normal application workflow instead.",
           "Select Confirm direct admission. Securely share the one-time displayed initial password with the student. A confirmed enrolment is created; no application form, payment receipt, or notification email is fabricated."
         ],

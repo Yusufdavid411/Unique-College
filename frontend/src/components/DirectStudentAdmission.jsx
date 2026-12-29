@@ -12,7 +12,7 @@ export default function DirectStudentAdmission({ options, defaults, onSaved }) {
   const [departmentId, setDepartmentId] = useState(defaults.departmentId || "");
   const [programmeId, setProgrammeId] = useState("");
   const [sessionId, setSessionId] = useState(defaults.sessionId === "unassigned" ? "" : defaults.sessionId || "");
-  const [levelId, setLevelId] = useState(defaults.levelId || "");
+  const [levelId, setLevelId] = useState(defaults.levelId || options?.levels.find(item=>item.isActive&&item.name.trim().toLowerCase()==="100 level")?.id || "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [created, setCreated] = useState(null);
@@ -58,7 +58,7 @@ export default function DirectStudentAdmission({ options, defaults, onSaved }) {
     </section>;
   }
   return <form className="direct-admission-form" onSubmit={submit} aria-label="Direct student admission">
-    <p>For exceptional cases already approved by the college. This creates a student account and confirmed academic record without submitting an applicant form, verifying any payment, or sending an email.</p>
+    <p>For students already admitted by the college, including offline admissions. This creates a student account and confirmed academic record without submitting an applicant form, verifying any payment, or sending an email.</p>
     <AdminNotice type="error">{error}</AdminNotice>
     <fieldset disabled={busy}>
       <div className="student-field-grid">

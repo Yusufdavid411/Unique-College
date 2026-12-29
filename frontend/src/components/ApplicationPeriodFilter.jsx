@@ -1,7 +1,10 @@
 import {useEffect,useState} from "react";
 import {api,apiErrorMessage} from "../api/client.js";
+import {Link} from "react-router-dom";
+import {useAuth} from "../context/AuthContext.jsx";
+import {portalPath} from "../api/portalLinks.js";
 import {useCurrentAcademicSession,useAcademicCatalogueRevision} from "../context/AcademicSessionContext.jsx";
-import {applicationYears,matchesApplicationPeriod} from "../api/applicationYear.js";
+import {matchesApplicationPeriod} from "../api/applicationYear.js";
 export function useApplicationPeriod(records,initialYear,initialSession){
   const context=useCurrentAcademicSession();
   const catalogueRevision=useAcademicCatalogueRevision();
@@ -16,13 +19,19 @@ export function useApplicationPeriod(records,initialYear,initialSession){
   const sessionId=choice?.startsWith("session:")?choice.slice(8):"";
   const session=sessions.find(s=>s.id===sessionId);
   const visible=records.filter(r=>matchesApplicationPeriod(r,choice,sessions));
-  return {choice:choice||"",setChoice,years:applicationYears(records),sessions,year,sessionId,loading,error,visible,label:session?session.name:year};
+  const unassignedCount=records.filter(r=>!r.admissionSessionId).length;
+  return {choice:choice||"",setChoice,sessions,year,sessionId,loading,error,visible,session,unassignedCount,label:session?session.name:sessionId==="unassigned"?"Not assigned":year};
 }
 export default function ApplicationPeriodFilter({period,disabled,onChange}){
-  const {choice,setChoice,years,sessions,loading,error,year,sessionId}=period;
-  return <div className="form-panel"><label>Application year or session<select aria-label="Application year or session" value={choice} disabled={disabled||loading} onChange={e=>{setChoice(e.target.value);onChange?.();}}><option value="">All registration dates</option>
-    {!!sessions.length&&<optgroup label="Registered during academic session">{sessions.map(s=><option key={s.id} value={"session:"+s.id}>{s.name}</option>)}</optgroup>}
-    {(years.length>0||year)&&<optgroup label="Registration year">{year&&!years.includes(year)&&<option value={"year:"+year}>{year}</option>}{years.map(y=><option key={y} value={"year:"+y}>{y}</option>)}</optgroup>}
-    {sessionId&&!sessions.some(s=>s.id===sessionId)&&<option value={"session:"+sessionId}>Selected session</option>}
-  </select></label><small>Filters the actual application registration date, not the student's eventual enrolment.</small>{error&&<p role="alert">Academic sessions could not load; year filters still work.</p>}</div>;
+  const {user}=useAuth();
+  const {choice,setChoice,sessions,loading,error,year,sessionId,session,visible,unassignedCount}=period;
+  return <div className="form-panel"><label>Academic session<select aria-label="Application academic session" value={choice} disabled={disabled||loading} onChange={e=>{setChoice(e.target.value);onChange?.();}}><option value="">All applications</option>
+    {sessions.map(s=><option key={s.id} value={"session:"+s.id}>{s.name}</option>)}
+    {(unassignedCount>0||sessionId==="unassigned")&&<option value="session:unassigned">Not assigned to a session ({unassignedCount})</option>}
+    {year&&<option value={"year:"+year}>Legacy registration year {year}</option>}
+    {sessionId&&sessionId!=="unassigned"&&!sessions.some(s=>s.id===sessionId)&&<option value={"session:"+sessionId}>Selected session</option>}
+  </select></label>
+  <small>{loading?"Loading academic sessions…":visible.length+" applicant"+(visible.length===1?"":"s")+(session?" in "+session.name:sessionId==="unassigned"?" not assigned to a session":year?" registered in "+year:" across all sessions")}. {user?.role==="ADMIN"&&<Link to={portalPath("/admin/settings")+"?tab=academic"}>Manage academic sessions</Link>}</small>
+  {!!unassignedCount&&sessionId!=="unassigned"&&user?.role==="ADMIN"&&<p><button type="button" className="button secondary" disabled={disabled||loading} onClick={()=>{setChoice("session:unassigned");onChange?.();}}>Review {unassignedCount} unassigned applicants</button></p>}
+  {error&&<p role="alert">Academic sessions could not load. Choose All applications to see all records.</p>}</div>;
 }

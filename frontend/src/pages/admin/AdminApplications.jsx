@@ -14,8 +14,9 @@ import { useConfirmation } from "../../context/ConfirmationContext.jsx";
 import { watDate } from "../../data/admissionsExamples.js";
 import ApplicationBulkNotice from "../../components/ApplicationBulkNotice.jsx";
 import ApplicationStageAction from "../../components/ApplicationStageAction.jsx";
-import {applicationYear} from "../../api/applicationYear.js";
 import ApplicationPeriodFilter,{useApplicationPeriod} from "../../components/ApplicationPeriodFilter.jsx";
+import AdminApplicationSession from "../../components/AdminApplicationSession.jsx";
+import AdminBulkAdmissionSession from "../../components/AdminBulkAdmissionSession.jsx";
 import { matchesApplicationQueue } from "../../api/applicationQueues.js";
 import { ErrorToast } from "../../components/ToastNotifications.jsx";
 import { notify } from "../../api/notifications.js";
@@ -256,13 +257,14 @@ export default function AdminApplications() {
   const allowedStatuses = selectedApplication?.allowedStatuses || [];
   const nextStep = selectedApplication ? applicationNextStep(selectedApplication, allowedStatuses, canAdmit) : null;
   const screeningPath = user?.role === "STAFF" ? "/staff/screening" : "/admin/screening";
-  const screeningLink = selectedApplication && portalPath(screeningPath) + "?" + new URLSearchParams({ tab: selectedApplication.status === "INTERVIEW_SCHEDULED" ? "invited" : "awaiting", search: selectedApplication.applicationNumber || selectedApplication.fullName });
+  const screeningLink = selectedApplication && portalPath(screeningPath) + "?" + new URLSearchParams({ tab: selectedApplication.status === "INTERVIEW_SCHEDULED" ? "invited" : "awaiting", search: selectedApplication.applicationNumber || selectedApplication.fullName, sessionId: selectedApplication.admissionSessionId || "unassigned" });
   const canRemind = selectedApplication?.applicant?.isActive && selectedApplication.applicant.role === "APPLICANT" && !selectedApplication.submittedAt && ["DRAFT", "PENDING"].includes(selectedApplication.status) && (user?.role === "ADMIN" || user?.permissions?.includes("applications.review"));
   const notification = selectedApplication?.statusHistory?.find((event) => event.emailStatus !== "NOT_REQUIRED" && event.emailRecipient);
 
   return <div className="admin-page">
     <header className="admin-header"><span className="eyebrow">Admissions office</span><h1>Applications</h1><p>Review submitted applications and keep applicants informed.</p></header>
     <ApplicationPeriodFilter period={period} disabled={saving} />
+    {user?.role==="ADMIN"&&period.sessionId==="unassigned"&&<AdminBulkAdmissionSession applications={visibleApplications} sessions={period.sessions} onUpdated={()=>loadApplications()} />}
     <AdminDirectorySearch label="Search applications" placeholder="Name, email, application ID, programme or status" value={search} onChange={setSearch} />
     <ErrorToast message={feedback} />
     <div className="review-filters" role="group" aria-label="Application queue">{Object.entries(queues).map(([value, label]) => <button key={value} type="button" aria-pressed={filter === value} onClick={() => { setFilter(value); setFeedback(""); }}>{label} ({yearApplications.filter((application) => matchesApplicationQueue(application, value)).length})</button>)}</div>
@@ -274,7 +276,7 @@ export default function AdminApplications() {
     <div className="admin-table-card"><div className="admin-table-wrap"><table className="review-queue">
       <thead><tr><th>Applicant</th><th>Programme</th><th>Submitted</th><th>Status / review</th></tr></thead>
       <tbody>{loading ? <tr><td colSpan="4">Loading applications…</td></tr> : visibleApplications.length ? visibleApplications.map((application) => <tr key={application.id}>
-        <td data-label="Applicant"><strong>{application.fullName}</strong><small>{application.applicationNumber || application.email}</small><small>Application year: {applicationYear(application) || "Not recorded"}</small></td>
+        <td data-label="Applicant"><strong>{application.fullName}</strong><small>{application.applicationNumber || application.email}</small><small>Registered: {application.createdAt?new Date(application.createdAt).toLocaleDateString("en-GB",{timeZone:"Africa/Lagos",day:"numeric",month:"short",year:"numeric"}):"Not recorded"}</small><small>Session: {period.sessions.find(item=>item.id===application.admissionSessionId)?.name||(application.admissionSessionId?"Assigned":"Not assigned")}</small></td>
         <td data-label="Programme">{application.courseOfInterest || "Not submitted"}</td><td data-label="Submitted">{formatDate(application.submittedAt)}</td>
         <td><button className={`review-status-button status-chip--${application.status.toLowerCase()}`} type="button" onClick={() => openApplication(application.id)} aria-label={`View status for ${application.fullName}`}><span>{applicationStatusLabel(application)}</span>{application.status === "SUBMITTED" && <small>New</small>}<span aria-hidden="true">→</span></button></td>
       </tr>) : <tr><td colSpan="4">{search.trim() ? "No applications in this queue match your search." : filter === "submitted" ? "No submitted applications are ready for review." : "No applicants in this queue."}</td></tr>}</tbody>
@@ -283,6 +285,7 @@ export default function AdminApplications() {
       <section ref={dialog} tabIndex={-1} onKeyDown={dialogKeyDown} className="application-review-panel" role="dialog" aria-modal="true" aria-labelledby="application-review-title">
         <header className="application-review-panel__header"><div><span className="eyebrow">Application status</span><h2 id="application-review-title">{selectedApplication.fullName}</h2><p>{selectedApplication.applicationNumber}</p></div><button className="icon-button" type="button" disabled={saving} onClick={() => setSelectedApplication(null)} aria-label="Close application"><X size={20} /></button></header>
         <div className="application-review-panel__content">
+          <AdminApplicationSession application={selectedApplication} sessions={period.sessions} onUpdated={async patch=>{setSelectedApplication(current=>current?.id===selectedApplication.id?{...current,...patch}:current);await loadApplications({background:true});}} />
           <section className="review-status-card"><span className="eyebrow">Current status</span><h3>{applicationStatusLabel(selectedApplication)}</h3><p>{ready ? `Submitted ${formatDate(selectedApplication.submittedAt)}. Review the form and documents below before updating the status.` : selectedApplication.status === "RETURNED" ? "Waiting for the applicant to correct and resubmit their form." : selectedApplication.paymentConfirmed ? "Payment confirmed. The applicant has not submitted their form for review yet." : "Waiting for successful payment and a submitted application. No form is available for review yet."}</p>
             {canRemind && <div>
               <button className="button primary" type="button" disabled={saving} onClick={sendReminder}><Bell size={18} aria-hidden="true" />Send application reminder</button>

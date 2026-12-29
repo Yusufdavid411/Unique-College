@@ -108,7 +108,10 @@ test("student register is permission-protected, read-only, paginated and isolate
     assert.equal((await fetch(base+`?sessionId=${sessionId}&departmentId=${departmentId}&levelId=${levelId}`,{headers:headers("registrar")})).status,200);
     assert.deepEqual(calls.at(-1).where.studentProfile.is.enrolments.some,{sessionId,levelId,programme:{departmentId}});
     assert.equal((await fetch(base+`?sessionId=unassigned&levelId=${levelId}`,{headers:headers("registrar")})).status,422);
+    assert.equal((await fetch(base + `?sessionId=${sessionId}`, { headers: headers("registrar") })).status, 200);
+    assert.deepEqual(calls.at(-1).where.AND[0].OR,[{admissionSessionId:sessionId},{studentProfile:{is:{enrolments:{some:{sessionId}}}}}]);
     assert.equal((await fetch(base + "?sessionId=unassigned", { headers: headers("registrar") })).status, 200);
+    assert.equal(calls.at(-1).where.admissionSessionId,null);
     assert.deepEqual(calls.at(-1).where.AND[0].OR[1].studentProfile.is.enrolments, { none: {} });
     assert.equal((await fetch(base + `?departmentId=${departmentId}`, { headers: headers("registrar") })).status, 422);
     for (const queryString of ["?page=0", "?page=10001", `?search=${"x".repeat(101)}`]) assert.equal((await fetch(base + queryString, { headers: headers("admin") })).status, 422);

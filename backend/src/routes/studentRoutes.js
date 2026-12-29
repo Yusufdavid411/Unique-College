@@ -8,6 +8,7 @@ import { studentRecord, enrolmentInclude } from "../services/studentRecords.js";
 import { auditedMutation } from "../services/audit.js";
 import { academicSearch, containsSearch } from "../services/directorySearch.js";
 import { createDirectStudentAdmission, directAdmissionSchema } from "../services/directStudentAdmission.js";
+import { programmeResults } from "../services/gradingRecords.js";
 
 const router = Router();
 router.get("/", requireAuth, requirePermission("students.read"), asyncHandler(async (req, res) => {
@@ -20,8 +21,8 @@ router.get("/", requireAuth, requirePermission("students.read"), asyncHandler(as
   const match = containsSearch(search);
   const where = {
     status: "ADMITTED", isTest: false, applicant: { is: { role: "STUDENT" } },
-    ...(sessionId === "unassigned" ? { AND: [{ OR: [{ studentProfile: { is: null } }, { studentProfile: { is: { enrolments: { none: {} } } } }] }] }
-      : sessionId ? { studentProfile: { is: { enrolments: { some: { sessionId, ...(levelId?{levelId}:{}), ...(departmentId ? { programme: { departmentId } } : {}) } } } } } : {}),
+    ...(sessionId === "unassigned" ? { admissionSessionId: null, AND: [{ OR: [{ studentProfile: { is: null } }, { studentProfile: { is: { enrolments: { none: {} } } } }] }] }
+      : sessionId ? (departmentId || levelId ? { studentProfile: { is: { enrolments: { some: { sessionId, ...(levelId?{levelId}:{}), ...(departmentId ? { programme: { departmentId } } : {}) } } } } } : { AND: [{ OR: [{ admissionSessionId: sessionId }, { studentProfile: { is: { enrolments: { some: { sessionId } } } } }] }] }) : {}),
     ...(search ? { OR: [
       ...["fullName", "email", "studentNumber", "applicationNumber", "courseOfInterest"].map((field) => ({ [field]: match })),
       { applicant: { is: { OR: [{ email: match }, { portalUsername: match }, { officialEmail: match }] } } },
@@ -45,6 +46,34 @@ router.post("/direct-admission", requireAuth, requireRole("ADMIN"), asyncHandler
   const result = await createDirectStudentAdmission(prisma, req.user.id, input);
   res.set("Cache-Control", "private, no-store");
   ok(res, result, "Direct student admission recorded. Share the initial credentials securely.");
+}));
+
+// Published result history is deliberately administrator-only. Existing registrar
+// access to student details does not grant examination or result-history access.
+router.get("/:id/results", requireAuth, requireRole("ADMIN"), asyncHandler(async (req, res) => {
+  const applicationId = z.string().uuid().parse(req.params.id);
+  const history = await prisma.$transaction(async (database) => {
+    const record = await database.studentProfile.findUnique({
+      where: { applicationId }, select: {
+        id: true,
+        user: { select: { id: true, role: true, isActive: true } },
+        application: { select: { status: true, applicantId: true } },
+        enrolments: { where: { status: "CONFIRMED" }, orderBy: { session: { startsAt: "desc" } }, select: { programme: { select: { id: true, name: true, department: { select: { name: true } } } } } }
+      }
+    });
+    if (!record || record.user.role !== "STUDENT" || record.application.status !== "ADMITTED" || record.application.applicantId !== record.user.id) throw Object.assign(new Error("Student record not found."), { statusCode: 404 });
+    // Use precisely the same existing grade/result history service as the student portal.
+    // It contains only approved registrations and PUBLISHED result batches, applies
+    // formally approved corrections, and withholds incompatible/incomplete averages.
+    const programmes = [];
+    for (const programme of new Map(record.enrolments.map(({ programme }) => [programme.id, programme])).values()) {
+      const result = await programmeResults(database, record.id, programme.id);
+      programmes.push({ programme, ...result });
+    }
+    return { programmes };
+  }, { isolationLevel: "RepeatableRead", timeout: 25000 });
+  res.set("Cache-Control", "private, no-store");
+  ok(res, history);
 }));
 
 router.get("/:id", requireAuth, requirePermission("students.read"), asyncHandler(async (req, res) => {

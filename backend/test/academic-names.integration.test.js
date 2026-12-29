@@ -63,6 +63,16 @@ test("all seven defaults are additive and name/code edits retain UUIDs and stude
    assert.equal((await call("/academic/current-session",admin,"PUT",{sessionId:session.id,semester:3})).status,422);
    assert.equal((await call("/academic/sessions/"+session.id,admin,"PATCH",{semesterCount:1})).status,409);
    assert.equal((await call("/academic/sessions/"+session.id,admin,"PATCH",{isActive:false})).status,409);
+   const expected={name:session.name,startsAt:session.startsAt,endsAt:session.endsAt,semesterCount:2};
+   assert.equal((await call("/academic/sessions/"+session.id,student,"PATCH",{name:tag+" Renamed",expected})).status,403);
+   assert.equal((await call("/academic/sessions/"+session.id,admin,"PATCH",{name:oneTerm.name,expected})).status,409);
+   assert.equal((await call("/academic/sessions/"+session.id,admin,"PATCH",{endsAt:"2027-10-01",expected})).status,409);
+   const renamed=await ok(await call("/academic/sessions/"+session.id,admin,"PATCH",{name:tag+" 2027/2028",expected}));
+   assert.equal(renamed.id,session.id);assert.equal(renamed.name,tag+" 2027/2028");
+   assert.equal((await call("/academic/sessions/"+session.id,admin,"PATCH",{name:tag+" Stale",expected})).status,409);
+   assert.equal((await ok(await call("/academic/current-session",admin))).session.name,renamed.name);
+   assert.equal(await prisma.auditLog.count({where:{targetId:session.id,action:"academic.sessions.edited"}}),1);
+
    assert.equal((await call("/settings",admin,"POST",{key:"current_academic_session_id",value:"not-an-id"})).status,422);
    course=await ok(await call("/academic-work/courses",admin,"POST",{departmentId:d.id,programmeId:prog.id,sessionId:session.id,levelId:level.id,semester:1,code:"FIX101",title:"Fixture approved code",creditUnits:2,category:"CORE"}));
    application=await prisma.application.create({data:{applicantId:student.id,fullName:student.name,email:student.email,phoneNumber:"08000000000",status:"ADMITTED",studentNumber:tag}});

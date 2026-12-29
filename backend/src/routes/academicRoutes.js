@@ -120,16 +120,39 @@ router.patch("/:type/:id", requirePermission("academic.manage"), asyncHandler(as
   const type = z.enum(["departments", "programmes", "sessions", "levels"]).parse(req.params.type);
   const id = z.string().uuid().parse(req.params.id);
   if(type==="sessions"){
-    const data=z.object({isActive:z.boolean().optional(),semesterCount:z.coerce.number().int().min(1).max(2).optional()}).strict().refine(value=>value.isActive!==undefined||value.semesterCount!==undefined,"Choose an update.").parse(req.body);
-    ok(res,await auditedMutation(prisma,{actorId:req.user.id,action:`academic.${type}.${data.semesterCount!==undefined?"semester_count_updated":data.isActive?"enabled":"disabled"}`,targetType:"academic_record",targetId:id},async database=>{
+    const expectedSchema=z.object({name,startsAt:z.coerce.date(),endsAt:z.coerce.date(),semesterCount:z.number().int().min(1).max(2)}).strict();
+    const input=z.object({isActive:z.boolean().optional(),semesterCount:z.coerce.number().int().min(1).max(2).optional(),name:name.optional(),startsAt:z.coerce.date().optional(),endsAt:z.coerce.date().optional(),expected:expectedSchema.optional()}).strict()
+      .refine(v=>v.isActive!==undefined||v.semesterCount!==undefined||v.name!==undefined||v.startsAt!==undefined||v.endsAt!==undefined,"Choose an update.")
+      .refine(v=>!([v.name,v.startsAt,v.endsAt].some(x=>x!==undefined))||Boolean(v.expected),"Refresh and review the session before editing.").parse(req.body);
+    const {expected,...data}=input;
+    ok(res,await auditedMutation(prisma,{actorId:req.user.id,action:`academic.sessions.${expected?"edited":data.semesterCount!==undefined?"semester_count_updated":data.isActive?"enabled":"disabled"}`,targetType:"academic_record",targetId:id},async database=>{
+      const existing=await database.academicSession.findUnique({where:{id}});
+      if(!existing)throw Object.assign(new Error("Academic session not found."),{statusCode:404});
+      if(expected&&(expected.name!==existing.name||+expected.startsAt!==+existing.startsAt||+expected.endsAt!==+existing.endsAt||expected.semesterCount!==existing.semesterCount))throw staleRecord();
       if(data.isActive===false && (await readCurrentAcademicSession(database))?.id===id)throw Object.assign(new Error("Choose another current academic session before disabling this one."),{statusCode:409});
+      if(data.name&&data.name!==existing.name&&await database.academicSession.findFirst({where:{id:{not:id},name:{equals:data.name,mode:"insensitive"}},select:{id:true}}))throw registrationConflict();
+      const starts=data.startsAt||existing.startsAt,ends=data.endsAt||existing.endsAt;
+      if(+ends<=+starts)throw Object.assign(new Error("Session end date must follow its start date."),{statusCode:422});
+      if((data.startsAt&&+data.startsAt!==+existing.startsAt)||(data.endsAt&&+data.endsAt!==+existing.endsAt)){
+        const startDay=starts.toISOString().slice(0,10),endDay=ends.toISOString().slice(0,10);
+        for(const semester of [1,2]){
+          const period=await readSemesterPeriod(database,id,semester);
+          if(period&&(period.startsOn<startDay||period.endsOn>endDay))throw Object.assign(new Error("These dates exclude an existing semester teaching period. Adjust that period first."),{statusCode:409});
+        }
+        const startTime=new Date(startDay+"T00:00:00+01:00"),endExclusive=new Date(+new Date(endDay+"T00:00:00+01:00")+86400000);
+        const [weekly,dated]=await Promise.all([
+          database.weeklyTimetableEntry.findFirst({where:{assignment:{course:{sessionId:id}},OR:[{firstDate:{lt:startDay}},{lastDate:{gt:endDay}}]},select:{id:true}}),
+          database.timetableMeeting.findFirst({where:{assignment:{course:{sessionId:id}},OR:[{startsAt:{lt:startTime}},{endsAt:{gt:endExclusive}}]},select:{id:true}})
+        ]);
+        if(weekly||dated)throw Object.assign(new Error("These dates would exclude existing timetable records. Preserve the original academic history."),{statusCode:409});
+      }
       if(data.semesterCount===1){
         const current=await readCurrentAcademicPeriod(database);
         const counts=await Promise.all([database.academicCourse.count({where:{sessionId:id,semester:2}}),database.courseRegistrationWindow.count({where:{sessionId:id,semester:2}}),database.schoolFeeSchedule.count({where:{sessionId:id,semester:2}})]);
         if(counts.some(Boolean)||(current.session?.id===id&&current.semester===2)||await readSemesterPeriod(database,id,2))throw Object.assign(new Error("Second semester already has configuration or records. Keep both semesters to preserve the academic history."),{statusCode:409});
       }
-      return database[types[type].model].update({where:{id},data});
-    },serial),"Availability updated. Existing records are retained.");
+      return database.academicSession.update({where:{id},data});
+    },serial),"Academic session updated. Existing records are retained.");
     return;
   }
   const input=z.object({isActive:z.boolean().optional(),name:name.optional(),code:optionalCode,revision:z.number().int().nonnegative().optional()}).strict()

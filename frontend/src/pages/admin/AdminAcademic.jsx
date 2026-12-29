@@ -105,12 +105,13 @@ export default function AdminAcademic({ embedded = false }) {
     } catch (failure) { setError(apiErrorMessage(failure)); }
     finally { setBusy(false); }
   }
-  async function updateSemesterCount(event,item){
+  async function editSession(event,item){
     event.preventDefault();if(busy)return;
-    const semesterCount=Number(new FormData(event.currentTarget).get("semesterCount"));
-    if(semesterCount===item.semesterCount)return;
+    const values=Object.fromEntries(new FormData(event.currentTarget));
+    const data={name:values.name.trim(),startsAt:values.startsAt,endsAt:values.endsAt,semesterCount:Number(values.semesterCount)};
+    if(!await confirm({title:"Save academic session changes?",message:"The name, dates and number of semesters will be updated. Existing students, applications and academic records retain the same session ID.",confirmLabel:"Save changes"}))return;
     setBusy(true);setError("");
-    try{await api.patch("/academic/sessions/"+item.id,{semesterCount});setRevision(n=>n+1);currentSession.refresh?.();}
+    try{await api.patch("/academic/sessions/"+item.id,{...data,expected:{name:item.name,startsAt:item.startsAt,endsAt:item.endsAt,semesterCount:item.semesterCount||2}});setRevision(n=>n+1);currentSession.refresh?.();notify({title:"Academic session updated",type:"info"});}
     catch(failure){setError(apiErrorMessage(failure));}finally{setBusy(false);}
   }
   async function removeDepartment(item) {
@@ -177,7 +178,7 @@ export default function AdminAcademic({ embedded = false }) {
             <small>{item.isActive ? "Available for assignment" : "Unavailable for new assignments"}</small>
             {type==="departments" && <small>{options.programmes.some(p=>p.departmentId===item.id&&p.isActive) ? "Ready for student enrolment" : "Study option not set up yet"}</small>}
           </div>
-          <div className="portal-form-actions">{type==="sessions"&&<details><summary>Edit semesters</summary><form className="student-form" onSubmit={e=>updateSemesterCount(e,item)}><label>Number of semesters<select name="semesterCount" defaultValue={item.semesterCount||2}><option value="1">One</option><option value="2">Two</option></select></label><button type="submit" disabled={busy}>Save</button></form></details>}{type!=="sessions" && <button type="button" disabled={busy} onClick={()=>startEdit(type,item)}>Edit</button>}
+          <div className="portal-form-actions">{type==="sessions"&&<details><summary>Edit academic session</summary><form className="student-form" key={item.name+item.startsAt+item.endsAt+item.semesterCount} onSubmit={e=>editSession(e,item)}><label>Session name<input name="name" required minLength={2} maxLength={200} defaultValue={item.name}/></label><label>Starts<input type="date" name="startsAt" required defaultValue={item.startsAt.slice(0,10)}/></label><label>Ends<input type="date" name="endsAt" required defaultValue={item.endsAt.slice(0,10)}/></label><label>Number of semesters<select name="semesterCount" defaultValue={item.semesterCount||2}><option value="1">One</option><option value="2">Two</option></select></label><button type="submit" disabled={busy}>Save changes</button></form></details>}{type!=="sessions" && <button type="button" disabled={busy} onClick={()=>startEdit(type,item)}>Edit</button>}
           {type==="departments" && item.isActive && !options.programmes.some(p=>p.departmentId===item.id) && <button type="button" disabled={busy} onClick={()=>useDepartmentForStudy(item)}>Use for student enrolment</button>}
           {type==="departments" && <button type="button" disabled={busy} onClick={()=>removeDepartment(item)}>Delete</button>}
           <button type="button" disabled={busy} onClick={() => toggle(type,item)}>{item.isActive ? "Disable" : "Enable"}</button></div>
