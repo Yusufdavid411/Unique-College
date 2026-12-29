@@ -20,3 +20,16 @@ test("public dropdown and homepage share the canonical portal list and mark pare
   assert.match(layout, /aria-disabled="true"/);
   assert.match(home, /College Portals/);
 });
+
+test("public footer groups college and portal links and reuses safe portal destinations", async () => {
+  const layout = await readFile(new URL("../../frontend/src/components/PublicLayout.jsx", import.meta.url), "utf8");
+  const footer = layout.slice(layout.indexOf('<footer className="site-footer">'), layout.indexOf("</footer>"));
+  assert.match(footer, /aria-label="College links"/);
+  assert.match(footer, /aria-label="College portals"/);
+  assert.match(footer, /publicPortals\(\)\.map/);
+  assert.match(footer, /target="_blank" rel="noopener noreferrer"/);
+  assert.match(footer, /aria-disabled="true".*Coming soon/);
+  assert.match(footer, /to="\/privacy"/);
+  assert.match(footer, /<ApplyLink label="Applicant Portal">/);
+  assert.doesNotMatch(footer, /admin\.uniquecollegekwali\.com/);
+});

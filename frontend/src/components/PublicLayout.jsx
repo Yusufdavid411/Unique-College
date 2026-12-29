@@ -5,7 +5,7 @@ import { assetPaths } from "../data/siteData.js";
 import { useSchool } from "../context/SchoolContext.jsx";
 import ApplyLink from "./ApplyLink.jsx";
 import PublicVisitorTracker from "./PublicVisitorTracker.jsx";
-import { publicPortals, studentPortalHref } from "../api/portalLinks.js";
+import { publicPortals } from "../api/portalLinks.js";
 
 const navItems = [
   ["Home", "/"],
@@ -141,19 +141,48 @@ export default function PublicLayout() {
         <Outlet />
       </main>
       <footer className="site-footer">
-        <div className="footer-identity">
-          <img src={assetPaths.logo} alt="Unique College logo" loading="lazy" />
-          <div>
-            <strong>{schoolInfo.name}</strong>
+        <div className="footer-main">
+          <div className="footer-identity">
+            <Link to="/" className="footer-brand">
+              <img src={assetPaths.logo} alt="" loading="lazy" />
+              <strong>{schoolInfo.name}</strong>
+            </Link>
             <p>{schoolInfo.motto}. Transforming Lives Through Quality Healthcare Education.</p>
           </div>
+          <nav className="footer-section" aria-label="College links">
+            <h2>Explore</h2>
+            <ul className="footer-link-list">
+              <li><Link to="/about">About us</Link></li>
+              <li><Link to="/leadership/executive">Leadership</Link></li>
+              {navItems.slice(2).map(([label, path]) => (
+                <li key={path}><Link to={path}>{label}</Link></li>
+              ))}
+            </ul>
+          </nav>
+          <nav className="footer-section" aria-label="College portals">
+            <h2>Portals</h2>
+            <ul className="footer-link-list">
+              {publicPortals().map(({ id, label, href }) => (
+                <li key={id}>
+                  {href ? <a href={href} target="_blank" rel="noopener noreferrer">{label}</a>
+                    : <span className="footer-portal-unavailable" aria-disabled="true">{label}<small>Coming soon</small></span>}
+                </li>
+              ))}
+              <li><ApplyLink label="Applicant Portal">Applicant Portal</ApplyLink></li>
+            </ul>
+          </nav>
+          <section className="footer-section footer-contact" aria-labelledby="footer-contact-heading">
+            <h2 id="footer-contact-heading">Contact us</h2>
+            <address className="footer-contact-list">
+              <div><MapPin size={18} aria-hidden="true" /><span>{schoolInfo.address}</span></div>
+              <div><Mail size={18} aria-hidden="true" /><a href={`mailto:${schoolInfo.email}`}>{schoolInfo.email}</a></div>
+              <div><Phone size={18} aria-hidden="true" /><span>{schoolInfo.phoneDisplay}</span></div>
+            </address>
+          </section>
         </div>
-        <div className="footer-contact-list">
-          <a href={studentPortalHref()} target="_blank" rel="noopener noreferrer">Student portal</a>
+        <div className="footer-bottom">
+          <small>© {new Date().getFullYear()} {schoolInfo.shortName}. All rights reserved.</small>
           <Link to="/privacy">Website privacy</Link>
-          <span><MapPin size={18} />{schoolInfo.address}</span>
-          <span><Mail size={18} />{schoolInfo.email}</span>
-          <span><Phone size={18} />{schoolInfo.phoneDisplay}</span>
         </div>
       </footer>
     </div>
