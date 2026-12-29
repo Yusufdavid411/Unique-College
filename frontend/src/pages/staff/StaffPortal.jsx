@@ -42,14 +42,19 @@ export function StaffDashboard() {
   const links=staffLinks(record).filter(([,path])=>!["/staff","/staff/profile","/staff/settings"].includes(path));
   const roles=record?.user?.assignedRoles || user.assignedRoles || [];
   const access=staffCapabilities(record);
-  return <><header className="admin-header"><span className="eyebrow">Staff workspace</span><h1>Welcome, {user.name}</h1><p>{roles.join(" · ") || "Your administrator controls your roles and academic appointments."}</p></header>
+  const departments=record?.departments || [];
+  const hasSpecialResponsibilities=Boolean(record?.appointments?.length || record?.duties?.length || record?.teachingCount || roles.length);
+  return <><header className="admin-header"><span className="eyebrow">Staff workspace</span><h1>Welcome, {user.name}</h1><p>{departments.length ? departments.map(d=>d.name).join(" · ") : roles.join(" · ") || "Your staff workspace"}</p></header>
     <section className="student-card"><h2>Your responsibilities</h2>{loading && !record ? <p role="status">Loading your workspace…</p> : !record ? <><p>{error || "Your workspace could not be loaded."}</p><button className="button" onClick={()=>refresh()}>Try again</button></> : <>
       {record.appointments?.map((appointment)=> <p key={appointment.responsibility + (appointment.department?.id || "global")}><strong>{appointmentLabels[appointment.responsibility] || appointment.responsibility}</strong> · {appointment.department?.name || "School-wide"}</p>)}
-      {record.departments?.length > 0 && <p><strong>Departments:</strong> {record.departments.map(d=>d.position ? d.name + " (" + d.position + ")" : d.name).join(" · ")}</p>}
+      {departments.length > 0 && <div><h3>Your department{departments.length > 1 ? "s" : ""}</h3>
+        {departments.map(d => <div key={d.id} className="student-card"><strong>{d.name}</strong><p>{d.position || (d.canManage ? "Head of Department" : "Department staff")}</p><p>Head of Department: {d.headName || "Not appointed yet"}</p></div>)}
+        {!hasSpecialResponsibilities && <p>You are a department staff member. Department notices and the shared timetable are available; no additional duties have been assigned yet.</p>}
+      </div>}
       {record.duties?.length > 0 && <p><strong>Assigned department duties:</strong> {record.duties.map(d => d.title + " (" + d.department.name + ")").join(" · ")}</p>}
       {access.teaching && <p><strong>{record.teachingCount}</strong> active course {record.teachingCount===1?"assignment":"assignments"}</p>}
       {access.advising && <p><strong>{record.studentCount}</strong> active student-session {record.studentCount===1?"assignment":"assignments"}</p>}
-      {!links.length && <p>No operational responsibilities have been assigned. Contact the school administrator if you need access.</p>}
+      {!links.length && <p>Your department has not been assigned yet. Contact the school administrator to link your existing staff account to a department.</p>}
       <p>Each workspace uses your current school permissions. Academic and financial records are separate.</p>
     </>}</section>
     {links.length>0 && <div className="student-quick-grid">{links.map(([label,path,Icon])=><Link className="student-card" to={portalPath(path)} key={path}><Icon size={23} aria-hidden="true"/><h2>{label}</h2><span>Open</span></Link>)}</div>}
@@ -64,7 +69,7 @@ export function StaffProfile() {
   const { user: loginUser } = useAuth();
   const { record } = useStaffWorkspace();
   const user = record?.user || loginUser;
-  return <><header className="admin-header"><span className="eyebrow">My account</span><h1>Profile & access</h1><p>Your administrator manages your institutional responsibilities.</p></header><section className="student-card"><dl className="student-definition-grid"><div><dt>Name</dt><dd>{user.name}</dd></div><div><dt>Login email</dt><dd>{user.email}</dd></div><div><dt>Assigned roles</dt><dd>{user.assignedRoles?.join(", ") || "Not assigned"}</dd></div></dl></section><details className="student-card"><summary>My permissions</summary>{user.permissions.length ? <ul>{user.permissions.map((permission) => <li key={permission}>{permission === "advisees.read" ? "View assigned students" : permission.replaceAll(".", " · ")}</li>)}</ul> : <p>No additional permissions assigned.</p>}</details></>;
+  return <><header className="admin-header"><span className="eyebrow">My account</span><h1>Profile & access</h1><p>Your administrator manages your institutional responsibilities.</p></header><section className="student-card"><dl className="student-definition-grid"><div><dt>Name</dt><dd>{user.name}</dd></div><div><dt>Login email</dt><dd>{user.email}</dd></div><div><dt>Additional permission roles</dt><dd>{user.assignedRoles?.join(", ") || "None"}</dd></div><div><dt>Departments</dt><dd>{record?.departments?.map(d=>d.name).join(", ") || "Not assigned"}</dd></div></dl></section><details className="student-card"><summary>My permissions</summary>{user.permissions.length ? <ul>{user.permissions.map((permission) => <li key={permission}>{permission === "advisees.read" ? "View assigned students" : permission.replaceAll(".", " · ")}</li>)}</ul> : <p>No additional permissions assigned.</p>}</details></>;
 }
 
 export function StaffStudents() {

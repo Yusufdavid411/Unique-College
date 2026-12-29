@@ -26,19 +26,34 @@ test("department staff memberships scope private messages, HOD handovers and sha
   try {
     const admin=await user("ADMIN","admin"), hodA=await user("STAFF","Head A"), hodB=await user("STAFF","Head B"), replacement=await user("STAFF","Successor"), outsider=await user("STAFF","Unassigned"), student=await user("STUDENT","Student");
     const deptA=await department("Dept A"), deptB=await department("Dept B");
-    const created=await success(await call("/users",admin,"POST",{name:"Dept member fixture",email:marker+"newstaff@example.invalid"}));
+    const invalid={name:"Invalid fixture",email:marker+"invalid@example.invalid"};
+    assert.equal((await call("/users",admin,"POST",invalid)).status,422);
+    assert.equal((await call("/users",admin,"POST",{...invalid,departmentId:crypto.randomUUID()})).status,422);
+    await prisma.academicDepartment.update({where:{id:deptB.id},data:{isActive:false}});
+    assert.equal((await call("/users",admin,"POST",{...invalid,departmentId:deptB.id})).status,422);
+    await prisma.academicDepartment.update({where:{id:deptB.id},data:{isActive:true}});
+    assert.equal(await prisma.user.count({where:{email:invalid.email}}),0);
+    assert.equal((await call("/users",hodA,"POST",{...invalid,departmentId:deptA.id})).status,403);
+    const created=await success(await call("/users",admin,"POST",{name:"Dept member fixture",email:marker+"newstaff@example.invalid",departmentId:deptA.id}));
     const member=created.user; users.push(member.id);
     const login=await success(await call("/auth/staff/login",null,"POST",{email:member.email,password:created.temporaryPassword}));
-    assert.equal((await success(await call("/staff/me",null,"GET",undefined,login.token))).capabilities.departmentStaff,false);
+    const initial=await success(await call("/staff/me",null,"GET",undefined,login.token));
+    assert.equal(initial.capabilities.departmentStaff,true);
+    assert.equal(initial.capabilities.departmentStudents,false);
+    assert.deepEqual(initial.departments.map(d=>d.id),[deptA.id]);
+    assert.equal(initial.departments[0].headName,null);
+    assert.equal(created.user.departmentMemberships[0].department.id,deptA.id);
+    assert.equal(created.user.academicAppointments.length,0);
     const firstAppointment=await success(await appointment(deptA,hodA,admin));
     await success(await appointment(deptB,hodB,admin));
     assert.equal((await membership(deptA,member,hodA)).status,403);
     assert.equal((await membership(deptA,student,admin)).status,422);
-    let m=await success(await membership(deptA,member,admin));
+    let m=created.user.departmentMemberships[0];
     assert.equal((await membership(deptA,member,admin)).status,409);
     const own=await success(await call("/staff/me",null,"GET",undefined,login.token));
     assert.equal(own.capabilities.departmentStaff,true);assert.equal(own.capabilities.departmentTimetable,true);
     assert.equal(own.capabilities.departmentStudents,false);
+    assert.equal(own.departments.find(d=>d.id===deptA.id).headName,hodA.name);
     // Role edits are immediately reflected using the same signed-in token.
     const role=await success(await call("/roles",admin,"POST",{name:marker+" advising",permissions:["advisees.read"]}));roleId=role.id;
     await success(await call("/roles/"+role.id+"/users/"+member.id,admin,"PUT",{}));

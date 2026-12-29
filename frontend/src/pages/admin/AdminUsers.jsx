@@ -56,6 +56,19 @@ export default function AdminUsers() {
   const [editing, setEditing] = useState(null);
   const [draft, setDraft] = useState({ name: "", email: "" });
   const [departmentRevision, setDepartmentRevision] = useState(0);
+  const [departments, setDepartments] = useState([]);
+  const [departmentLoading, setDepartmentLoading] = useState(true);
+  const [departmentError, setDepartmentError] = useState("");
+  useEffect(() => {
+    if (user?.role !== "ADMIN") return;
+    const controller = new AbortController();
+    setDepartmentLoading(true); setDepartmentError("");
+    api.get("/department-staff/options", { signal: controller.signal })
+      .then(({ data }) => { if (!controller.signal.aborted) setDepartments(data.data.departments); })
+      .catch(error => { if (!controller.signal.aborted) { setDepartments([]); setDepartmentError(apiErrorMessage(error)); } })
+      .finally(() => { if (!controller.signal.aborted) setDepartmentLoading(false); });
+    return () => controller.abort();
+  }, [user?.role, departmentRevision]);
   async function load() { setResult((await api.get("/users", { params: { page, search } })).data.data); }
   useEffect(() => {
     const controller = new AbortController();
@@ -80,7 +93,7 @@ export default function AdminUsers() {
     const data = new FormData(form);
     setBusy(true); setCredentials(null); setNotice("");
     try {
-      const response = await api.post("/users", { name: data.get("name"), email: data.get("email") });
+      const response = await api.post("/users", { name: data.get("name"), email: data.get("email"), departmentId: data.get("departmentId") });
       setCredentials({ email: response.data.data.user.email, password: response.data.data.temporaryPassword });
       form.reset(); await load();
       setDepartmentRevision(value => value + 1);
@@ -122,7 +135,7 @@ export default function AdminUsers() {
   }
 
   return <div className="admin-page">
-    <header className="admin-header"><span className="eyebrow">People</span><h1>Staff accounts</h1><p>Create individual logins and correct staff details. Academic appointments are managed in Academic setup; permission roles and department memberships are assigned separately.</p></header>
+    <header className="admin-header"><span className="eyebrow">People</span><h1>Staff accounts</h1><p>Create individual logins and correct staff details. Choose a department when creating a staff account. Academic appointments and permission roles are managed separately.</p></header>
     {notice && <p role="status" className="admin-feedback">{notice}</p>}
     <p><a href="https://staff.uniquecollegekwali.com/" target="_blank" rel="noopener noreferrer">Open staff portal</a> · Staff use the registered email and temporary password issued here.</p>
     {user?.role === "ADMIN" && <div className="staff-account-links">
@@ -131,7 +144,19 @@ export default function AdminUsers() {
       <a className="button secondary" href="#department-staff-accounts">Manage department staff</a>
     </div>}
     <div className="staff-accounts">
-      <form className="form-panel" onSubmit={create}><h2>Create staff account</h2><div className="staff-account-fields"><label>Full name<input name="name" minLength={2} maxLength={150} required autoComplete="name" /></label><label>Email<input name="email" type="email" required autoComplete="email" /></label></div><button type="submit" className="button" disabled={busy}>{busy ? "Creating…" : "Create staff account"}</button></form>
+      {user?.role === "ADMIN" && <form className="form-panel" onSubmit={create}><h2>Create staff account</h2>
+        <div className="staff-account-fields">
+          <label>Full name<input name="name" minLength={2} maxLength={150} required autoComplete="name" /></label>
+          <label>Email<input name="email" type="email" maxLength={254} required autoComplete="email" /></label>
+          <label>Department<select name="departmentId" required defaultValue="" disabled={departmentLoading || !departments.length || busy}>
+            <option value="" disabled>{departmentLoading ? "Loading departments…" : "Choose department"}</option>
+            {departments.map(department => <option key={department.id} value={department.id}>{department.name}</option>)}
+          </select></label>
+        </div>
+        <p>The staff member will join this department immediately. Appoint an HOD or exam officer separately in Academic setup.</p>
+        {departmentError && <p role="alert">{departmentError} <button type="button" onClick={() => setDepartmentRevision(value => value + 1)}>Retry</button></p>}
+        {!departmentLoading && !departmentError && !departments.length && <p>No active departments. <Link to={portalPath("/admin/academic")}>Add a department in Academic setup</Link> first.</p>}
+        <button type="submit" className="button" disabled={busy || departmentLoading || !departments.length}>{busy ? "Creating…" : "Create staff account"}</button></form>}
       {credentials && <section className="admission-credentials"><strong>Share these credentials securely</strong><span>{credentials.email}</span><code>{credentials.password}</code><p>This initial password is shown only now. Staff can change it later in Settings.</p><button type="button" onClick={() => setCredentials(null)}>Hide credentials</button></section>}
       <section className="admin-list" aria-labelledby="staff-directory-title"><div className="staff-account-directory-heading"><h2 id="staff-directory-title">Registered staff</h2><button type="button" className="button secondary" disabled={busy || loading || Boolean(editing)} onClick={refreshDirectory}>Refresh directory</button></div>
         <AdminDirectorySearch label="Search staff accounts" placeholder="Name, email, role or department" value={searchInput} onChange={setSearchInput} onSearch={(value) => setQuery({ page: 1, search: value })} disabled={busy} />

@@ -39,12 +39,24 @@ router.get("/", asyncHandler(async (req, res) => {
   const [users, total] = await prisma.$transaction([prisma.user.findMany({ where, select: directorySelection, orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip: (page - 1) * 25, take: 25 }), prisma.user.count({ where })]);
   ok(res, { users, total, page });
 }));
-router.post("/", asyncHandler(async (req, res) => {
-  const data = z.object({ name: z.string().trim().min(2).max(150), email: z.string().trim().email().transform((value) => value.toLowerCase()) }).parse(req.body);
+// Department membership grants scoped access and remains administrator-only.
+router.post("/", requireRole("ADMIN"), asyncHandler(async (req, res) => {
+  const { departmentId, ...data } = z.object({
+    name: z.string().trim().min(2).max(150),
+    email: z.string().trim().email().max(254).transform(value => value.toLowerCase()),
+    departmentId: z.string().uuid()
+  }).strict().parse(req.body);
   const temporaryPassword = "Uc!" + crypto.randomBytes(16).toString("base64url") + "7";
   const passwordHash = await bcrypt.hash(temporaryPassword, 12);
-  const user = await auditedMutation(prisma, { actorId: req.user.id, action: "staff.created", targetType: "user" }, (transaction) => transaction.user.create({ data: { ...data, passwordHash, role: "STAFF", mustChangePassword: false }, select: safeSelection }));
-  ok(res, { user, temporaryPassword }, "Staff account created. Share credentials securely.");
+  const user = await auditedMutation(prisma, { actorId: req.user.id, action: "staff.created", targetType: "user" }, async transaction => {
+    const department = await transaction.academicDepartment.findFirst({ where: { id: departmentId, isActive: true }, select: { id: true } });
+    if (!department) throw fail("Choose an active department before creating a staff account.", 422);
+    const created = await transaction.user.create({ data: { ...data, passwordHash, role: "STAFF", mustChangePassword: false }, select: safeSelection });
+    const membership = await transaction.departmentStaffMembership.create({ data: { departmentId, staffId: created.id, position: "Staff member", assignedBy: req.user.id }, select: { id: true } });
+    await transaction.auditLog.create({ data: { actorId: req.user.id, action: "department_staff.assigned", targetType: "department_staff_membership", targetId: membership.id } });
+    return transaction.user.findUnique({ where: { id: created.id }, select: directorySelection });
+  }, { isolationLevel: "Serializable", maxWait: 10000, timeout: 25000 });
+  ok(res, { user, temporaryPassword }, "Staff account and department membership created. Share credentials securely.");
 }));
 // Correct an existing person's staff identity only. Assignments and role grants
 // remain on their existing separate admin workspaces. An email is a login and

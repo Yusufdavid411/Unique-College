@@ -36,7 +36,8 @@ test("admin creates staff, assigns roles and scopes adviser/student access with 
     const other = await createUser("STAFF", "other-staff");
     assert.equal((await call("/staff/me")).status, 401);
     assert.equal((await call("/staff/me", "GET", null, adminToken)).status, 403);
-    const created = await call("/users", "POST", { name: "Created staff fixture", email: `${marker}-created@staff.invalid` }, adminToken);
+    department = await prisma.academicDepartment.create({ data: { code: marker, name: "Fixture department" } });
+    const created = await call("/users", "POST", { name: "Created staff fixture", email: `${marker}-created@staff.invalid`, departmentId: department.id }, adminToken);
     assert.equal(created.status, 200);
     const credentials = (await created.json()).data;
     const staff = await prisma.user.findUnique({ where: { id: credentials.user.id } }); users.push(staff);
@@ -56,7 +57,6 @@ test("admin creates staff, assigns roles and scopes adviser/student access with 
     accessRole = await prisma.accessRole.create({ data: { name: marker, permissions: ["advisees.read"] } });
     assert.equal((await call(`/roles/${accessRole.id}/users/${staff.id}`, "PUT", {}, adminToken)).status, 200);
     assert.equal((await call(`/roles/${accessRole.id}/users/${other.id}`, "PUT", {}, adminToken)).status, 200);
-    department = await prisma.academicDepartment.create({ data: { code: marker, name: "Fixture department" } });
     programme = await prisma.academicProgramme.create({ data: { code: marker, name: "Fixture programme", departmentId: department.id } });
     session = await prisma.academicSession.create({ data: { name: marker, startsAt: new Date("2026-01-01"), endsAt: new Date("2027-12-31") } });
     level = await prisma.academicLevel.create({ data: { code: marker, name: "Fixture level" } });
@@ -100,6 +100,7 @@ test("admin creates staff, assigns roles and scopes adviser/student access with 
     assert.equal((await call("/auth/staff/login", "POST", { email: staff.email, password: "NewStaffPassword2027" })).status, 401);
   } finally {
     const ids = users.map((user) => user.id);
+    await prisma.departmentStaffMembership.deleteMany({ where: { staffId: { in: ids } } });
     await prisma.staffStudentAssignment.deleteMany({ where: { staffId: { in: ids } } });
     await prisma.studentEnrolment.deleteMany({ where: { assignedBy: users[0]?.id || "absent" } });
     await prisma.studentProfile.deleteMany({ where: { userId: { in: ids } } });
