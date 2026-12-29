@@ -46,6 +46,7 @@ export function StaffDashboard() {
     <section className="student-card"><h2>Your responsibilities</h2>{loading && !record ? <p role="status">Loading your workspace…</p> : !record ? <><p>{error || "Your workspace could not be loaded."}</p><button className="button" onClick={()=>refresh()}>Try again</button></> : <>
       {record.appointments?.map((appointment)=> <p key={appointment.responsibility + (appointment.department?.id || "global")}><strong>{appointmentLabels[appointment.responsibility] || appointment.responsibility}</strong> · {appointment.department?.name || "School-wide"}</p>)}
       {record.departments?.length > 0 && <p><strong>Departments:</strong> {record.departments.map(d=>d.position ? d.name + " (" + d.position + ")" : d.name).join(" · ")}</p>}
+      {record.duties?.length > 0 && <p><strong>Assigned department duties:</strong> {record.duties.map(d => d.title + " (" + d.department.name + ")").join(" · ")}</p>}
       {access.teaching && <p><strong>{record.teachingCount}</strong> active course {record.teachingCount===1?"assignment":"assignments"}</p>}
       {access.advising && <p><strong>{record.studentCount}</strong> active student-session {record.studentCount===1?"assignment":"assignments"}</p>}
       {!links.length && <p>No operational responsibilities have been assigned. Contact the school administrator if you need access.</p>}

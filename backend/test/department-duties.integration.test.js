@@ -1,0 +1,75 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import jwt from "jsonwebtoken";
+import { app } from "../src/app.js";
+import { prisma } from "../src/config/prisma.js";
+import { env } from "../src/config/env.js";
+
+test("HOD custom duties and formal exam officer appointment are separate, scoped and auditable", {skip:!process.env.INTEGRATION_DATABASE_URL,timeout:120000}, async()=>{
+  assert.match(new URL(process.env.DATABASE_URL).pathname,/test/i);
+  assert.equal(process.env.DATABASE_URL,process.env.INTEGRATION_DATABASE_URL);
+  const tag=crypto.randomUUID(), users=[],depts=[];
+  const server=app.listen(0,"127.0.0.1");await new Promise(r=>server.once("listening",r));
+  const base="http://127.0.0.1:"+server.address().port+"/api";
+  const call=(path,user,method="GET",data)=>fetch(base+path,{method,headers:{Authorization:"Bearer "+jwt.sign({sub:user.id,version:user.sessionVersion},env.jwtSecret),"Content-Type":"application/json"},...(data?{body:JSON.stringify(data)}:{})});
+  const ok=async response=>{const body=await response.json();assert.equal(response.status,200,JSON.stringify(body));return body.data;};
+  const user=async(role,name)=>{const u=await prisma.user.create({data:{role,name,email:tag+name+"@example.invalid",passwordHash:"unused"}});users.push(u.id);return u;};
+  const dept=async name=>{const d=await prisma.academicDepartment.create({data:{code:tag+name,name}});depts.push(d.id);return d;};
+  const view=(d,u)=>call("/department-staff?departmentId="+d.id,u);
+  try {
+    const admin=await user("ADMIN","admin"), ha=await user("STAFF","hodA"), hb=await user("STAFF","hodB"), replacement=await user("STAFF","newHod"), a=await user("STAFF","staffA"), b=await user("STAFF","staffB"), outsider=await user("STAFF","outsider");
+    const A=await dept("Dept A"), B=await dept("Dept B");
+    const assignHead=(d,u,actor=admin)=>call("/academic-work/appointments",actor,"POST",{staffId:u.id,responsibility:"HOD",departmentId:d.id});
+    const haAppt=await ok(await assignHead(A,ha));await ok(await assignHead(B,hb));
+    for(const [d,u] of [[A,a],[B,b]])await ok(await call("/department-staff/memberships",admin,"POST",{departmentId:d.id,staffId:u.id,position:"Lecturer"}));
+    const assign=(d,u,actor,title="Laboratory coordinator")=>call("/department-staff/duties",actor,"POST",{departmentId:d.id,staffId:u.id,title});
+    assert.equal((await assign(A,b,ha)).status,403);
+    assert.equal((await assign(B,b,ha)).status,403);
+    assert.equal((await assign(A,a,hb)).status,403);
+    assert.equal((await assign(A,outsider,ha)).status,403);
+    assert.equal((await assign(A,a,a)).status,403);
+    assert.equal((await assign(A,ha,ha)).status,403);
+    assert.equal((await assign(A,a,ha,"GENERAL_EXAM_OFFICER")).status,422);
+    const duty=await ok(await assign(A,a,ha));
+    assert.equal((await assign(A,a,ha," laboratory COORDINATOR ")).status,409);
+    assert.equal((await call("/department-staff/duties/"+duty.id,hb,"PUT",{title:"Wrong title"})).status,403);
+    assert.equal((await call("/department-staff/duties/"+duty.id,a,"DELETE")).status,403);
+    assert.equal((await call("/department-staff/duties/"+duty.id,ha,"PUT",{title:"Department coordinator",staffId:b.id})).status,422);
+    assert.equal((await assignHead(B,b,ha)).status,403);
+    assert.equal((await call("/academic-work/appointments/"+haAppt.id,ha,"DELETE")).status,403);
+    const next=await ok(await call("/department-staff/duties/"+duty.id,ha,"PUT",{title:"Lab team coordinator"}));
+    assert.notEqual(next.id,duty.id);
+    assert.equal((await prisma.departmentStaffDuty.findUnique({where:{id:duty.id}})).endedBy,ha.id);
+    const own=await ok(await call("/staff/me",a));assert.equal(own.duties[0].title,"Lab team coordinator");assert.equal(own.capabilities.departmentStudents,false);assert.equal(own.capabilities.academic,false);
+    assert.equal((await ok(await view(A,a))).duties[0].id,next.id);
+    assert.equal((await ok(await view(B,b))).duties.length,0);
+    assert.equal((await call("/department-staff?departmentId="+A.id,b)).status,403);
+    const choices=(await ok(await view(A,ha))).officerCandidates.map(row=>row.id);assert.deepEqual(choices,[a.id]);
+    const appoint=(d,u,actor)=>call("/academic-work/appointments",actor,"POST",{staffId:u.id,departmentId:d.id,responsibility:"DEPARTMENT_EXAM_OFFICER"});
+    assert.equal((await appoint(A,b,ha)).status,403);assert.equal((await appoint(B,b,ha)).status,403);
+    const exam=await ok(await appoint(A,a,ha));
+    assert.equal((await ok(await call("/staff/me",a))).capabilities.academic,true);
+    assert.equal((await call("/academic-work/appointments/"+exam.id,hb,"DELETE")).status,403);
+    assert.equal((await call("/academic-work/appointments/"+exam.id,ha,"POST",{})).status,404);
+    // The successor retains institutional team history and authority; old head loses it.
+    await ok(await call("/academic-work/appointments/"+haAppt.id+"/replace",admin,"POST",{staffId:replacement.id}));
+    assert.equal((await call("/department-staff/duties/"+next.id,ha,"DELETE")).status,403);
+    assert.equal((await call("/academic-work/appointments/"+exam.id,ha,"DELETE")).status,403);
+    assert.equal((await ok(await view(A,replacement))).duties[0].id,next.id);
+    await ok(await call("/department-staff/duties/"+next.id,replacement,"DELETE"));
+    await ok(await call("/academic-work/appointments/"+exam.id,replacement,"DELETE"));
+    const after=await ok(await call("/staff/me",a));assert.equal(after.capabilities.academic,false);assert.equal(after.duties.length,0);assert.equal(after.capabilities.departmentStaff,true);
+    assert.equal(await prisma.departmentStaffDuty.count({where:{departmentId:A.id,staffId:a.id}}),2);
+    assert.equal(await prisma.departmentStaffMembership.count({where:{departmentId:A.id,staffId:a.id,endedAt:null}}),1);
+    assert.ok(await prisma.auditLog.count({where:{actorId:replacement.id,action:"department_staff.duty_ended"}}));
+  }finally{
+    await prisma.leadershipProfile.deleteMany({where:{appointment:{departmentId:{in:depts}}}});
+    await prisma.departmentStaffDuty.deleteMany({where:{departmentId:{in:depts}}});
+    await prisma.departmentStaffMembership.deleteMany({where:{departmentId:{in:depts}}});
+    await prisma.academicAppointment.deleteMany({where:{departmentId:{in:depts}}});
+    await prisma.academicDepartment.deleteMany({where:{id:{in:depts}}});
+    await prisma.auditLog.deleteMany({where:{actorId:{in:users}}});
+    await prisma.user.deleteMany({where:{id:{in:users}}});await new Promise(r=>server.close(r));await prisma.$disconnect();
+  }
+});

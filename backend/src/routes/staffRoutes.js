@@ -20,8 +20,12 @@ router.get("/me", asyncHandler(async (req, res) => {
     prisma.teachingAssignment.count({ where: { staffId: req.user.id, isActive: true, course: { published: true, department: { isActive: true }, programme: { isActive: true }, session: { isActive: true }, level: { isActive: true } } } }),
     departmentStaffAccess(prisma, req.user)
   ]);
+  const duties = await prisma.departmentStaffDuty.findMany({
+    where: { staffId: req.user.id, endedAt: null, departmentId: { in: departments.map(d => d.id) } },
+    select: { id: true, title: true, department: { select: { id: true, name: true } } }, orderBy: { assignedAt: "desc" }
+  });
   const departmentHead = appointments.some((item) => item.responsibility === "HOD");
-  ok(res, { user: toPublicUser(req.user), studentCount, teachingCount, appointments, departments,
+  ok(res, { user: toPublicUser(req.user), studentCount, teachingCount, appointments, departments, duties,
     capabilities: { academic: appointments.length > 0, teaching: departmentHead || teachingCount > 0, departmentStudents: departmentHead, departmentStaff: departments.length > 0, departmentTimetable: departments.some(d => d.member), advising: canAdvise } });
 }));
 router.get("/students", requirePermission("advisees.read"), asyncHandler(async (req, res) => {

@@ -690,3 +690,39 @@ The responsive footer, leadership management and atomic academic appointment rep
 Integrated Prisma validation/generation succeeded; full numbered migration chain including both new migrations applied only to a new disposable localhost PostgreSQL 16.16 database. The initial full serial suite had 170/171 passes because the fixture guard required explicitly setting SCHOOL_FEE_PAYMENT_PROVIDER=disabled; fixed the test environment, not application behavior. The final integrated serial backend suite passed 172/172 with zero skips or failures (including role edit, membership scope, HOD replacement, publishing/photo privacy, timetable notice, and adviser UI removal). Final Vite production build passed with existing chunk-size warning; individual real local browser flows were tested at 320/390/1440, with footer additionally at 820/1040. These are local fixtures/browser emulation, not live or physical-device acceptance.
 
 Release remains approval-gated: reconcile legacy public HOD profiles with actual school appointments rather than guessing staff identities; assign actual department staff membership and school-approved policies, review backup/migration and rollback plan, deploy compatible backend before frontend, and verify authorized live accounts only after approval. The Parents Portal login/domain, archive and school mailboxes remain held.
+
+### Department HOD-managed duties and exam officer appointments
+
+Added distinct editable custom department duties under Staff Portal → Department
+notices. A current HOD can assign, rename or end duties for existing authorized
+active department staff, never add unrelated accounts, elevate themselves or
+grant access from typed labels. Assignment/edit/cancel records are audited and
+old identities retained; staff see only their own active duty labels in currently
+authorized departments on the dashboard/department page. Base department
+membership and school-wide permissions remain under admin control.
+
+The current HOD may formally appoint, transfer or revoke a departmental exam
+officer in their own active department using the existing academic appointment
+endpoints. Candidate must be separately affiliated by active membership or
+published-course teaching assignment; self, unrelated staff and overlapping
+general-exam-officer authority are denied. HOD and general examiner appointments
+remain admin-only. Current appointments continue to enforce the existing
+HOD-submits → departmental officer forwards → general officer publishes
+workflow and correction approval chain. Ending an appointment revokes its
+authority immediately for existing sessions; separate teaching and membership
+rights are preserved. A new HOD inherits departmental duties and notices,
+not the previous HOD's identity or credentials.
+
+Additive migration `202612290029_department_staff_duties`: Prisma schema
+validation and generation succeeded; complete 28-numbered-migration chain
+applied to a dedicated disposable localhost PostgreSQL fixture database.
+Nine focused backend integration/navigation tests passed (including actual
+result review, reassignment/revocation/reappointment before publication,
+self/cross-department denial, custom-duty edit/cancel, HOD succession,
+existing teaching/timetable, grading, and leadership tests). Final Vite build
+passed with existing bundle-size warning. Real local HTTP + Chromium smoke
+verified HOD duty assignment, edit, cancel, formal exam-officer appointment
+and revoke, ordinary member's read-only duty and refreshed dashboard role
+access, at 320/390/1440 CSS px with no document overflow. No production
+migration, accounts, real notices, permissions, student data or deployment
+were modified.

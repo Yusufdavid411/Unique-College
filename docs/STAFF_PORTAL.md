@@ -82,3 +82,33 @@ membership, role editing and academic appointments remain. Legacy adviser
 records and existing authorizations are unchanged; their permissions can still
 be inspected or removed on existing role configurations but are not offered for
 a new role or new assignment. No historical record is deleted.
+
+### HOD-managed duties and departmental exam office
+
+Staff Portal → Department notices → Department duties lets the currently
+appointed HOD (or admin) assign a custom typed duty to an existing active
+department team member, change its descriptive title, or cancel it. The roster
+is not modified: a duty is never a membership, academic appointment, finance
+permission, or registration/grade authority. Formal titles belong in formal
+appointment controls. Staff see only their own active duty records in the
+selected authorized department; administrators/current HODs see the team's
+duties. Edits retain the old record, and cancellation retains assignment and
+audit history. HODs cannot create staff accounts, edit base memberships, assign
+duties to themselves, or change foreign-department duties.
+
+In the same workspace the current HOD can appoint, transfer, or end that
+department's formal departmental exam officer appointment. The candidate must
+be active and separately affiliated via a current department membership or
+published-course teaching assignment. Self-appointment, unrelated staff,
+overlapping general exam-office authority and appointments beyond the HOD's
+department are rejected by the API. HOD and general exam officer appointment
+management remain admin-only. The existing result chain remains HOD submission
+→ departmental exam officer review/forward → general exam officer publication;
+the same role checks protect result corrections. Ending a formal appointment
+immediately removes its stage authority for an existing login; a candidate's
+unrelated active teaching/membership grants remain independent. Institution-held
+duties, notices and appointments survive an HOD handover, with prior HOD
+management authority revoked from the next request.
+
+Migration `202612290029_department_staff_duties` is additive and contains no
+seeded duties, appointments or actual personal records.

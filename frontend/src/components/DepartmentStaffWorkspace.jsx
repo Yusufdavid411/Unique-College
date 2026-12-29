@@ -24,6 +24,10 @@ export default function DepartmentStaffWorkspace({ embedded = false }) {
   const [staffId, setStaffId] = useState("");
   const [position, setPosition] = useState("");
   const [editing, setEditing] = useState(null);
+  const [dutyStaffId, setDutyStaffId] = useState("");
+  const [dutyTitle, setDutyTitle] = useState("");
+  const [editingDuty, setEditingDuty] = useState(null);
+  const [officerId, setOfficerId] = useState("");
   const [draft, setDraft] = useState(blankNotice);
   const [shareTimetable, setShareTimetable] = useState(false);
   const [error, setError] = useState("");
@@ -57,7 +61,7 @@ export default function DepartmentStaffWorkspace({ embedded = false }) {
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [departmentId, page, revision]);
-  function selectDepartment(id) { setDepartmentId(id); setPage(1); setDraft(blankNotice()); setShareTimetable(false); setStaffId(""); setPosition(""); setEditing(null); setError(""); setNotice(""); }
+  function selectDepartment(id) { setDepartmentId(id); setPage(1); setDraft(blankNotice()); setShareTimetable(false); setStaffId(""); setPosition(""); setEditing(null); setDutyStaffId(""); setDutyTitle(""); setEditingDuty(null); setOfficerId(""); setError(""); setNotice(""); }
   async function mutate(method, url, payload, message) {
     if (busy) return false;
     setBusy(true); setError(""); setNotice("");
@@ -78,6 +82,32 @@ export default function DepartmentStaffWorkspace({ embedded = false }) {
   async function end(row) {
     if (!await confirm({ title: "End department assignment?", message: "This removes the selected department membership; separately assigned teaching or academic officer responsibilities remain active.", confirmLabel: "End membership", danger: true })) return;
     await mutate("DELETE", "/department-staff/memberships/" + row.membershipId, undefined, "Department assignment ended.");
+  }
+  function resetDuty() { setEditingDuty(null); setDutyTitle(""); setDutyStaffId(""); }
+  function editDuty(item) { setEditingDuty(item); setDutyTitle(item.title); setDutyStaffId(item.staff.id); setNotice(""); }
+  async function saveDuty(event) {
+    event.preventDefault();
+    const success = editingDuty
+      ? await mutate("PUT", "/department-staff/duties/" + editingDuty.id, { title: dutyTitle }, "Department duty updated.")
+      : await mutate("POST", "/department-staff/duties", { departmentId, staffId: dutyStaffId, title: dutyTitle }, "Department duty assigned.");
+    if (success) resetDuty();
+  }
+  async function endDuty(item) {
+    if (!await confirm({ title: "Cancel this duty?", message: "The duty ends without deleting staff membership, teaching access, or previous records.", confirmLabel: "Cancel duty", danger: true })) return;
+    if (await mutate("DELETE", "/department-staff/duties/" + item.id, undefined, "Department duty cancelled.")) resetDuty();
+  }
+  async function assignOfficer(event) {
+    event.preventDefault();
+    if (!officerId || busy || !await confirm({ title: result.officer ? "Transfer departmental exam officer?" : "Assign departmental exam officer?", message: "This is formal result review authority for this department only. The general exam officer still publishes the final results.", confirmLabel: "Confirm appointment" })) return;
+    const current = result.officer;
+    const success = current
+      ? await mutate("POST", "/academic-work/appointments/" + current.id + "/replace", { staffId: officerId }, "Department exam officer transferred.")
+      : await mutate("POST", "/academic-work/appointments", { departmentId, staffId: officerId, responsibility: "DEPARTMENT_EXAM_OFFICER" }, "Department exam officer appointed.");
+    if (success) setOfficerId("");
+  }
+  async function endOfficer() {
+    if (!await confirm({ title: "End departmental exam officer appointment?", message: "Formal review authority ends immediately. Existing student results and audit history remain.", confirmLabel: "End appointment", danger: true })) return;
+    if (await mutate("DELETE", "/academic-work/appointments/" + result.officer.id, undefined, "Department exam officer appointment ended.")) setOfficerId("");
   }
   async function publish(event) {
     event.preventDefault();
@@ -115,6 +145,24 @@ export default function DepartmentStaffWorkspace({ embedded = false }) {
           <small>Academic authority, including HOD, is granted separately through Academic setup. This position is not a permission.</small>
         </form>}
         <div className="admin-list">{!result.team.length ? <p>No current staff in this department.</p> : result.team.map(row => <article className="admin-list-item" key={row.id}><div><strong>{row.name}</strong><span>{row.positions.join(" · ")}</span></div>{admin && row.membershipId && <div className="portal-form-actions"><button type="button" disabled={busy} onClick={() => edit(row)}>Edit position</button><button type="button" disabled={busy} onClick={() => end(row)}>End membership</button></div>}</article>)}</div>
+      </section>}
+      <section className="student-card"><h2>{manager ? "Department duties" : "My department duties"}</h2>
+        {manager && <>
+          <p>Assign, edit or cancel a custom duty for an existing department team member. A duty is descriptive only; it does not change academic, student, or finance permissions.</p>
+          <form className="student-form" onSubmit={saveDuty}>
+            <fieldset className="student-field-grid" disabled={busy}>
+              {editingDuty ? <p>Editing {editingDuty.staff.name}'s duty.</p> : <label>Duty staff member<select aria-label="Duty staff member" required value={dutyStaffId} onChange={e => setDutyStaffId(e.target.value)}><option value="">Choose existing team member</option>{result.team.filter(row => row.id !== user.id).map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label>}
+              <label>Custom duty title<input required maxLength={100} value={dutyTitle} placeholder="e.g. Level coordinator" onChange={e => setDutyTitle(e.target.value)} /></label>
+            </fieldset>
+            <div className="portal-form-actions"><button type="submit" className="button" disabled={busy || (!editingDuty && !dutyStaffId)}>{editingDuty ? "Save duty" : "Assign duty"}</button>{editingDuty && <button type="button" className="button secondary" disabled={busy} onClick={resetDuty}>Cancel edit</button>}</div>
+          </form>
+        </>}
+        <div className="admin-list">{!(result.duties || []).length ? <p>No current duties assigned.</p> : result.duties.map(item => <article className="admin-list-item" key={item.id}><div><strong>{item.title}</strong>{manager && <span>{item.staff.name}</span>}</div>{manager && item.staff.id !== user.id && <div className="portal-form-actions">{result.team.some(row => row.id === item.staff.id) && <button type="button" disabled={busy} onClick={() => editDuty(item)}>Edit duty</button>}<button type="button" disabled={busy} onClick={() => endDuty(item)}>Cancel duty</button></div>}</article>)}</div>
+      </section>
+      {manager && !admin && <section className="student-card"><h2>Department exam officer</h2>
+        <p>Formal appointment to review and forward this department's results. Only the general exam officer can complete publication. This is separate from custom duty titles.</p>
+        {result.officer ? <div className="admin-list-item"><div><strong>{result.officer.staff.name}</strong><span>{result.officer.staff.isActive ? "Current appointment" : "Account inactive"}</span></div><button type="button" disabled={busy} onClick={endOfficer}>End appointment</button></div> : <p>No department exam officer appointed.</p>}
+        <form className="student-form" onSubmit={assignOfficer}><label>Eligible exam officer<select aria-label="Eligible exam officer" required disabled={busy} value={officerId} onChange={e => setOfficerId(e.target.value)}><option value="">Choose team member</option>{(result.officerCandidates || []).filter(row => row.id !== result.officer?.staff.id).map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label><div className="portal-form-actions"><button type="submit" className="button" disabled={busy || !officerId}>{result.officer ? "Transfer exam officer" : "Appoint exam officer"}</button></div></form>
       </section>}
       {manager && <section className="student-card"><h2>New department notice</h2><form className="student-form" onSubmit={publish}>
         <fieldset disabled={busy} className="student-field-grid">

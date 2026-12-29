@@ -8,7 +8,7 @@ export const courseDetails = { programme: { include: { department: true } }, ses
 export async function hasAcademicResponsibility(database, user, departmentId, responsibility) {
   if (user.role === "ADMIN") return true;
   if (user.role !== "STAFF") return false;
-  return Boolean(await database.academicAppointment.findFirst({ where: { staffId: user.id, isActive: true, responsibility, departmentId: responsibility === "GENERAL_EXAM_OFFICER" ? null : departmentId, staff: { isActive: true } } }));
+  return Boolean(await database.academicAppointment.findFirst({ where: { staffId: user.id, isActive: true, responsibility, departmentId: responsibility === "GENERAL_EXAM_OFFICER" ? null : departmentId, staff: { role: "STAFF", isActive: true }, ...(responsibility === "GENERAL_EXAM_OFFICER" ? {} : { department: { isActive: true } }) } }));
 }
 export async function canReviewAcademicCourse(database, user, course) {
   return await departmentCourseAccess(database, user, course.departmentId) ||

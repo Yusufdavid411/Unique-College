@@ -25,6 +25,7 @@ test("course registration, layered results and timed CBT persist without cross-u
     const hod = await user("STAFF", "hod");
     const officer = await user("STAFF", "department-officer");
     const general = await user("STAFF", "general-officer");
+    const successorOfficer = await user("STAFF", "successor-officer");
     const stranger = await user("STAFF", "stranger");
     const student = await user("STUDENT", "student");
     const otherStudent = await user("STUDENT", "other-student");
@@ -32,9 +33,16 @@ test("course registration, layered results and timed CBT persist without cross-u
     programme = await prisma.academicProgramme.create({ data: { code: marker, name: marker, departmentId: department.id } });
     session = await prisma.academicSession.create({ data: { name: marker, startsAt: new Date("2035-01-01"), endsAt: new Date("2035-12-31") } });
     level = await prisma.academicLevel.create({ data: { code: marker, name: marker } });
-    for (const [staff, responsibility] of [[hod, "HOD"], [officer, "DEPARTMENT_EXAM_OFFICER"], [general, "GENERAL_EXAM_OFFICER"]]) {
+    for (const [staff, responsibility] of [[hod, "HOD"], [general, "GENERAL_EXAM_OFFICER"]]) {
       await success(await call("/academic-work/appointments", admin, "POST", { staffId: staff.id, responsibility, departmentId: responsibility === "GENERAL_EXAM_OFFICER" ? null : department.id }));
     }
+    for (const staff of [officer, successorOfficer, general]) await success(await call("/department-staff/memberships", admin, "POST", { departmentId: department.id, staffId: staff.id, position: "Lecturer" }));
+    const officerData = staffId => ({ staffId, responsibility: "DEPARTMENT_EXAM_OFFICER", departmentId: department.id });
+    assert.equal((await call("/academic-work/appointments", hod, "POST", officerData(stranger.id))).status,403);
+    assert.equal((await call("/academic-work/appointments", hod, "POST", officerData(hod.id))).status,403);
+    assert.equal((await call("/academic-work/appointments", hod, "POST", officerData(general.id))).status,403);
+    assert.equal((await call("/academic-work/appointments", hod, "POST", { staffId:officer.id,responsibility:"GENERAL_EXAM_OFFICER",departmentId:null })).status,403);
+    const assignedOfficer = await success(await call("/academic-work/appointments", hod, "POST", officerData(officer.id)));
     application = await prisma.application.create({ data: { applicantId: student.id, fullName: student.name, email: student.email, phoneNumber: "08000000000", status: "ADMITTED", studentNumber: marker } });
     profile = await prisma.studentProfile.create({ data: { userId: student.id, applicationId: application.id } });
     enrolment = await prisma.studentEnrolment.create({ data: { studentId: profile.id, programmeId: programme.id, sessionId: session.id, levelId: level.id, status: "CONFIRMED", assignedBy: admin.id } });
@@ -64,7 +72,16 @@ test("course registration, layered results and timed CBT persist without cross-u
     batch = await change(officer, "RETURN", "Recheck the scores.");
     assert.equal(batch.status, "DRAFT");
     batch = await change(hod, "SUBMIT");
-    batch = await change(officer, "FORWARD");
+    // The HOD can end the formal review appointment without losing the submitted batch.
+    assert.equal((await call("/academic-work/appointments/"+assignedOfficer.id, stranger, "DELETE")).status,403);
+    const replacementOfficer = await success(await call("/academic-work/appointments/"+assignedOfficer.id+"/replace", hod, "POST", {staffId:successorOfficer.id}));
+    assert.equal((await call("/academic-flow/results/"+batch.id+"/transition", officer, "POST", {action:"FORWARD",note:"",version:batch.updatedAt})).status,403);
+    await success(await call("/academic-work/appointments/"+replacementOfficer.id, hod, "DELETE"));
+    assert.equal((await call("/academic-flow/results/"+batch.id+"/transition", successorOfficer, "POST", {action:"FORWARD",note:"",version:batch.updatedAt})).status,403);
+    await success(await call("/academic-work/appointments", hod, "POST", officerData(successorOfficer.id)));
+    assert.equal((await call("/academic-flow/results/"+batch.id+"/transition", successorOfficer, "POST", {action:"PUBLISH",note:"",version:batch.updatedAt})).status,409);
+    batch = await change(successorOfficer, "FORWARD");
+    assert.equal((await call("/academic-flow/results/"+batch.id+"/transition", successorOfficer, "POST", {action:"PUBLISH",note:"",version:batch.updatedAt})).status,403);
     assert.deepEqual(await success(await call("/academic-flow/student/results?enrolmentId=" + enrolment.id, student)), []);
     batch = await change(general, "PUBLISH");
     const published = await success(await call("/academic-flow/student/results?enrolmentId=" + enrolment.id, student));
@@ -104,6 +121,7 @@ test("course registration, layered results and timed CBT persist without cross-u
     if (profile) await prisma.studentProfile.delete({ where: { id: profile.id } });
     if (application) await prisma.application.delete({ where: { id: application.id } });
     if (programme) await prisma.courseRegistrationWindow.deleteMany({ where: { programmeId: programme.id } });
+    if (department) await prisma.departmentStaffMembership.deleteMany({ where: { departmentId: department.id } });
     if (department) await prisma.academicAppointment.deleteMany({ where: { departmentId: department.id } });
     await prisma.academicAppointment.deleteMany({ where: { staffId: { in: users.map(({ id }) => id) } } });
     if (programme) await prisma.academicProgramme.delete({ where: { id: programme.id } });

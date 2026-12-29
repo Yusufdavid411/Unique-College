@@ -102,6 +102,7 @@ model User {
   academicAppointments AcademicAppointment[]
   teachingAssignments TeachingAssignment[]
   departmentMemberships DepartmentStaffMembership[]
+  departmentDuties DepartmentStaffDuty[]
   departmentStaffNotices DepartmentStaffNotice[]
 
   @@map("users")
@@ -416,6 +417,7 @@ model AcademicDepartment {
   programmes AcademicProgramme[]
   appointments AcademicAppointment[]
   staffMemberships DepartmentStaffMembership[]
+  staffDuties DepartmentStaffDuty[]
   staffNotices DepartmentStaffNotice[]
   courses AcademicCourse[]
   @@map("academic_departments")
@@ -1037,4 +1039,22 @@ model DepartmentStaffNotice {
   sender User @relation(fields: [senderId], references: [id], onDelete: Restrict)
   @@index([departmentId, createdAt])
   @@map("department_staff_notices")
+}
+
+
+model DepartmentStaffDuty {
+  id String @id @default(uuid())
+  departmentId String
+  staffId String
+  title String
+  titleKey String
+  assignedBy String
+  assignedAt DateTime @default(now())
+  endedAt DateTime?
+  endedBy String?
+  department AcademicDepartment @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  staff User @relation(fields: [staffId], references: [id], onDelete: Restrict)
+  @@index([departmentId, endedAt])
+  @@index([staffId, endedAt])
+  @@map("department_staff_duties")
 }

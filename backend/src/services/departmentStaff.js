@@ -52,3 +52,22 @@ export async function departmentTeam(db, departmentId) {
   teaching.forEach(x => add(x.staff, "Lecturer"));
   return [...staff.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
+
+// A custom duty never establishes access. Academic examiner eligibility requires
+// an independent membership or active published-course teaching assignment.
+export async function independentDepartmentStaff(db, staffId, departmentId) {
+  const [membership, teaching] = await Promise.all([
+    db.departmentStaffMembership.findFirst({ where: { ...membershipScope, staffId, departmentId }, select: { id: true } }),
+    db.teachingAssignment.findFirst({ where: { ...teachingScope, staffId, course: { ...activeCourseWhere, departmentId } }, select: { id: true } })
+  ]);
+  return Boolean(membership || teaching);
+}
+
+export async function eligibleDepartmentOfficer(db, staffId, departmentId, actorId) {
+  if (staffId === actorId || !await independentDepartmentStaff(db, staffId, departmentId)) return false;
+  // A HOD must not use their own department appointment to merge review stages.
+  return !await db.academicAppointment.findFirst({ where: { staffId, isActive: true, OR: [
+    { responsibility: "GENERAL_EXAM_OFFICER" },
+    { responsibility: "HOD", departmentId }
+  ] }, select: { id: true } });
+}

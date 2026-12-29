@@ -7,12 +7,22 @@ import { ok } from "../utils/apiResponse.js";
 import { auditedMutation } from "../services/audit.js";
 import { departmentCourseAccess, responsibilities } from "../services/academicResponsibilities.js";
 import { canReviewAcademicCourse } from "../services/academicFlow.js";
+import { eligibleDepartmentOfficer } from "../services/departmentStaff.js";
 
 const router = Router();
 router.use(requireAuth, requireRole("ADMIN", "STAFF"), (req, res, next) => { res.set("Cache-Control", "no-store"); next(); });
 const id = z.string().uuid();
 const includes = { department: true, programme: true, session: true, level: true };
 const denied = () => Object.assign(new Error("Only the department's appointed HOD or an administrator can manage these courses."), { statusCode: 403 });
+
+
+async function authorizeAppointment(db, actor, responsibility, departmentId, candidateId) {
+  if (actor.role === "ADMIN") return;
+  if (responsibility !== "DEPARTMENT_EXAM_OFFICER" || !departmentId || !await departmentCourseAccess(db, actor, departmentId))
+    throw Object.assign(new Error("Only administrators may appoint HODs and general exam officers. Department exam officers are managed by the current HOD of that department."), { statusCode: 403 });
+  if (candidateId && !await eligibleDepartmentOfficer(db, candidateId, departmentId, actor.id))
+    throw Object.assign(new Error("Select another active staff member already assigned to this department; one person may not hold overlapping result approval stages here."), { statusCode: 403 });
+}
 
 router.get("/workspace", asyncHandler(async (req, res) => {
   const admin = req.user.role === "ADMIN";
@@ -32,10 +42,11 @@ router.get("/workspace", asyncHandler(async (req, res) => {
   ok(res, { appointments, departments, programmes, sessions, levels, staff });
 }));
 
-router.post("/appointments", requireRole("ADMIN"), asyncHandler(async (req, res) => {
+router.post("/appointments", asyncHandler(async (req, res) => {
   const data = z.object({ staffId: id, departmentId: id.nullable(), responsibility: z.enum(responsibilities) }).strict()
     .refine((entry) => entry.responsibility === "GENERAL_EXAM_OFFICER" ? entry.departmentId === null : Boolean(entry.departmentId), "Choose a department for department responsibilities.").parse(req.body);
   const result = await auditedMutation(prisma, { actorId: req.user.id, action: "academic.appointment_created", targetType: "academic_appointment" }, async (database) => {
+    await authorizeAppointment(database, req.user, data.responsibility, data.departmentId, data.staffId);
     const staff = await database.user.findUnique({ where: { id: data.staffId } });
     if (!staff?.isActive || staff.role !== "STAFF") throw Object.assign(new Error("Select an active staff account."), { statusCode: 422 });
     if (data.departmentId && !(await database.academicDepartment.findUnique({ where: { id: data.departmentId } }))?.isActive) throw Object.assign(new Error("Select an active department."), { statusCode: 422 });
@@ -46,12 +57,13 @@ router.post("/appointments", requireRole("ADMIN"), asyncHandler(async (req, res)
   ok(res, result, "Responsibility assigned.");
 }));
 
-router.post("/appointments/:id/replace", requireRole("ADMIN"), asyncHandler(async (req, res) => {
+router.post("/appointments/:id/replace", asyncHandler(async (req, res) => {
   const oldId = id.parse(req.params.id);
   const { staffId } = z.object({ staffId: id }).strict().parse(req.body);
   const result = await auditedMutation(prisma, { actorId: req.user.id, action: "academic.appointment_replaced", targetType: "academic_appointment" }, async (database) => {
     const old = await database.academicAppointment.findUnique({ where: { id: oldId }, include: { department: true } });
     if (!old?.isActive) throw Object.assign(new Error("This appointment is no longer current."), { statusCode: 409 });
+    await authorizeAppointment(database, req.user, old.responsibility, old.departmentId, staffId);
     if (old.staffId === staffId) throw Object.assign(new Error("Choose a different staff account."), { statusCode: 422 });
     const next = await database.user.findUnique({ where: { id: staffId }, select: { id: true, name: true, role: true, isActive: true } });
     if (!next?.isActive || next.role !== "STAFF" || (old.departmentId && !old.department?.isActive)) throw Object.assign(new Error("Select active staff and department records."), { statusCode: 422 });
@@ -68,10 +80,15 @@ router.post("/appointments/:id/replace", requireRole("ADMIN"), asyncHandler(asyn
   ok(res, result, "Responsibility transferred. Previous records are retained.");
 }));
 
-router.delete("/appointments/:id", requireRole("ADMIN"), asyncHandler(async (req, res) => {
+router.delete("/appointments/:id", asyncHandler(async (req, res) => {
   const appointmentId = id.parse(req.params.id);
   const result = await auditedMutation(prisma, { actorId: req.user.id, action: "academic.appointment_ended", targetType: "academic_appointment", targetId: appointmentId },
-    (database) => database.academicAppointment.update({ where: { id: appointmentId }, data: { isActive: false, endedAt: new Date() } }));
+    async (database) => {
+      const old = await database.academicAppointment.findUnique({ where: { id: appointmentId } });
+      if (!old?.isActive) throw Object.assign(new Error("This appointment is no longer current."), { statusCode: 409 });
+      await authorizeAppointment(database, req.user, old.responsibility, old.departmentId);
+      return database.academicAppointment.update({ where: { id: appointmentId }, data: { isActive: false, endedAt: new Date() } });
+    }, { isolationLevel: "Serializable", maxWait: 10000, timeout: 25000 });
   ok(res, result, "Appointment ended. Historical actions are retained.");
 }));
 

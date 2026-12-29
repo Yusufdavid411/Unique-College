@@ -17,6 +17,7 @@ test("admin appointments scope HOD course writing and student catalogue access",
   const handlers = {
     user: { findUnique: async ({ where }) => actors[where.id] },
     academicAppointment: {
+      findUnique: async ({ where }) => appointment?.id === where.id ? appointment : null,
       findFirst: async ({ where }) => appointment && appointment.isActive && (!where.staffId || appointment.staffId === where.staffId) && appointment.departmentId === where.departmentId ? appointment : null,
       create: async ({ data }) => (appointment = { ...data, id: ids.appointment, isActive: true }),
       update: async ({ data }) => Object.assign(appointment, data)
