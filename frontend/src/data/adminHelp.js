@@ -197,7 +197,7 @@ export const adminHelp = [
         keywords: "enrol enrollment enrolment student academic assignment assign programme department level session unassigned academic record course",
         steps: [
           "Open Students, select Not yet assigned to a session if needed, then open the correct admitted student.",
-          "Under Assign academic details, choose the official Programme, Session and Level, then select Save assignment.",
+          "Under Assign academic details, choose Department, the official Programme, Session and Level, then select Save assignment. If the department has exactly one approved programme, it is selected automatically.",
           "The student reviews and confirms the initial assignment from their own Academic record. Confirmed historical records cannot be overwritten. Use the HOD progression process for the next session."
         ],
         links: [{ label: "Open Students", path: students }, { label: "Manage academic options", path: academic }]

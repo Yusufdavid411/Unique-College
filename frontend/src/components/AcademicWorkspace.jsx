@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, apiErrorMessage } from "../api/client.js";
 import { useAuth } from "../context/AuthContext.jsx";
-import { useCurrentAcademicSession } from "../context/AcademicSessionContext.jsx";
+import { useCurrentAcademicSession, useAcademicCatalogueRevision } from "../context/AcademicSessionContext.jsx";
 import { useConfirmation } from "../context/ConfirmationContext.jsx";
 import { ErrorToast } from "./ToastNotifications.jsx";
 import AcademicOperations from "./AcademicOperations.jsx";
@@ -10,7 +10,9 @@ const responsibilityLabels = { HOD: "Head of Department", DEPARTMENT_EXAM_OFFICE
 
 export default function AcademicWorkspace({ mode = "all" }) {
   const { user } = useAuth();
-  const {session:currentSession,semester:currentSemester}=useCurrentAcademicSession();
+  const {session:currentSession,semester:currentSemester,loading:periodLoading}=useCurrentAcademicSession();
+  const catalogueRevision=useAcademicCatalogueRevision();
+  const [manualSession,setManualSession]=useState(false);
   const confirm = useConfirmation();
   const admin = user.role === "ADMIN";
   const showAppointments = mode === "all" || mode === "appointments";
@@ -20,7 +22,6 @@ export default function AcademicWorkspace({ mode = "all" }) {
   const [filter, setFilter] = useState({ departmentId: "", sessionId: "", levelId: "" });
   const [courses, setCourses] = useState([]);
   const [semester,setSemester]=useState(null);
-  useEffect(()=>{if(currentSemester)setSemester(old=>old===null?String(currentSemester):old);},[currentSemester]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -28,7 +29,9 @@ export default function AcademicWorkspace({ mode = "all" }) {
   const [responsibility, setResponsibility] = useState("HOD");
   const missingAcademicRecords = options ? [["departments","departments"],["programmes","programmes"],["sessions","academic sessions"],["levels","levels"]].filter(([key])=>!options[key]?.some(item=>item.isActive)).map(([,label])=>label) : [];
   const sessionCount=options?.sessions.find(item=>item.id===filter.sessionId)?.semesterCount||2;
-  const selectedSemester=semester===null?(currentSemester?String(currentSemester):""):semester;
+  const inheritedSemester=filter.sessionId===currentSession?.id&&currentSemester?String(currentSemester):"";
+  const rawSemester=semester??inheritedSemester;
+  const selectedSemester=rawSemester==="2"&&sessionCount===1?"":rawSemester;
   const visibleCourses=courses.filter(course=>!selectedSemester||course.semester===Number(selectedSemester));
   const availableProgrammes = (options?.programmes || []).filter(item=>item.departmentId===filter.departmentId && item.isActive);
   const canManage = admin || options?.appointments.some((item) => item.isActive && item.responsibility === "HOD" && item.departmentId === filter.departmentId);
@@ -38,10 +41,10 @@ export default function AcademicWorkspace({ mode = "all" }) {
       if (!controller.signal.aborted) setOptions(data.data);
     }).catch((failure) => { if (!controller.signal.aborted) setError(apiErrorMessage(failure)); });
     return () => controller.abort();
-  }, [revision]);
+  }, [revision,catalogueRevision]);
   useEffect(()=>{
-    if(currentSession && options?.sessions.some(item=>item.id===currentSession.id))setFilter(old=>old.sessionId?old:{...old,sessionId:currentSession.id});
-  },[currentSession?.id,options]);
+    if(!manualSession&&!periodLoading&&options){const id=options.sessions.some(item=>item.id===currentSession?.id)?currentSession.id:"";setFilter(old=>old.sessionId===id?old:{...old,sessionId:id});}
+  },[currentSession?.id,options,manualSession,periodLoading]);
   useEffect(() => {
     const controller = new AbortController();
     setCourses([]);
@@ -120,11 +123,11 @@ export default function AcademicWorkspace({ mode = "all" }) {
       {(showSubjects || showOperations) && <section className="form-panel"><h2>{showSubjects ? "Department subjects" : "Registrations and results"}</h2>
         {missingAcademicRecords.length>0 && <p role="status">{admin ? "Before adding subjects, configure active " : "Ask your administrator to configure active "} {missingAcademicRecords.join(", ")} {admin ? "in Settings → Academic setup." : "in Academic setup."} No academic session, level or subject is created automatically.</p>}
         <div className="student-field-grid">
-          {[["departmentId", "Department", options.departments], ["sessionId", "Academic session", options.sessions], ["levelId", "Level", options.levels]].map(([key, label, items]) => <label key={key}>{label}<select aria-label={label} value={filter[key]} disabled={busy} onChange={(event) => setFilter({ ...filter, [key]: event.target.value })}><option value="">Select {label.toLowerCase()}</option>{items.map((item) => <option value={item.id} key={item.id}>{item.name}{item.isActive ? "" : " (inactive)"}</option>)}</select></label>)}
+          {[["departmentId", "Department", options.departments], ["sessionId", "Academic session", options.sessions], ["levelId", "Level", options.levels]].map(([key, label, items]) => <label key={key}>{label}<select aria-label={label} value={filter[key]} disabled={busy} onChange={(event) => {if(key==="sessionId"){setManualSession(event.target.value!==currentSession?.id);setSemester(null);}setFilter({ ...filter, [key]: event.target.value });}}><option value="">Select {label.toLowerCase()}</option>{items.map((item) => <option value={item.id} key={item.id}>{item.name}{item.isActive ? "" : " (inactive)"}</option>)}</select></label>)}
         </div>
         <label>Semester<select aria-label="Semester filter" value={selectedSemester} onChange={e=>setSemester(e.target.value)}><option value="">Both semesters</option><option value="1">First semester</option>{sessionCount===2&&<option value="2">Second semester</option>}</select></label>
         {!Object.values(filter).every(Boolean) ? <p>Select department, session and level.</p> : showSubjects ? <>
-          {canManage && <details><summary>Add subject</summary><form className="student-form" onSubmit={addCourse}><fieldset className="student-field-grid" disabled={busy}>
+          {canManage&&!availableProgrammes.length&&<p role="status">This department has no active enrolment programme yet. {admin?"Use Settings → Academic setup → Use for student enrolment.":"Ask the administrator to enable this department for student enrolment."}</p>}{canManage && availableProgrammes.length>0 && <details><summary>Add subject</summary><form className="student-form" onSubmit={addCourse}><fieldset className="student-field-grid" disabled={busy}>
             {availableProgrammes.length===1 ? <label>Course of study<input type="hidden" name="programmeId" value={availableProgrammes[0].id}/><span>{availableProgrammes[0].name}</span></label> : <label>Course of study<select name="programmeId" required defaultValue=""><option value="">Select course of study</option>{availableProgrammes.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label>}
             <label>Semester<select name="semester" defaultValue={selectedSemester||"1"} key={selectedSemester}><option value="1">First semester</option>{sessionCount===2&&<option value="2">Second semester</option>}</select></label>
             <label>Official course code<input name="code" required maxLength={30} placeholder="e.g. CHS101" /></label>
@@ -135,7 +138,7 @@ export default function AcademicWorkspace({ mode = "all" }) {
           {loading ? <p role="status">Loading courses…</p> : <div className="admin-list">{visibleCourses.map((course) => <article className="admin-list-item" key={course.id}><div><strong>{course.code} · {course.title}</strong><span>{course.creditUnits} units · Semester {course.semester} · {course.programme.name}</span><small>{course.published ? "Published" : "Draft"} · {course.category.toLowerCase()}</small></div>{canManage && <button className="button secondary" type="button" disabled={busy} onClick={() => mutate(`/academic-work/courses/${course.id}`, "PATCH", { published: !course.published })}>{course.published ? "Unpublish" : "Publish"}</button>}</article>)}{!visibleCourses.length && <p>No subjects in this selection.</p>}</div>}
         </> : null}
       </section>}
-      {showOperations && Object.values(filter).every(Boolean) && <AcademicOperations key={Object.values(filter).join(":")+selectedSemester} filter={filter} programmes={options.programmes} semester={selectedSemester} />}
+      {showOperations && Object.values(filter).every(Boolean) && <AcademicOperations key={Object.values(filter).join(":")+selectedSemester} filter={filter} programmes={options.programmes} semester={selectedSemester} semesterCount={sessionCount} />}
     </>}
   </div>;
 }

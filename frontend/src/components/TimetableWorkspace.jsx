@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api, apiErrorMessage } from "../api/client.js";
 import { useAuth } from "../context/AuthContext.jsx";
+import { useCurrentAcademicSession } from "../context/AcademicSessionContext.jsx";
 import { useConfirmation } from "../context/ConfirmationContext.jsx";
 import { ErrorToast } from "./ToastNotifications.jsx";
 import WeeklyTimetableMaster, { durationLabel } from "./WeeklyTimetableMaster.jsx";
@@ -43,26 +44,58 @@ export default function TimetableWorkspace() {
   const [replacing,setReplacing]=useState(null);
   const weeklyEditorRef=useRef(null);
   const [department, setDepartment] = useState("");
-  const [currentSession,setCurrentSession] = useState(null);
-  const [currentSemester,setCurrentSemester]=useState(null);
-  const [semesterFilter,setSemesterFilter]=useState("");
-  const [viewSession,setViewSession] = useState("");
-  const [sessionFilter,setSessionFilter] = useState("");
+  const {session:currentSession,semester:currentSemester,teachingPeriod:currentTeachingPeriod,loading:periodLoading}=useCurrentAcademicSession();
+  // Null means follow Settings. Empty string is an explicit all-period view.
+  const [sessionOverride,setSessionFilter]=useState(null);
+  const [semesterOverride,setSemesterFilter]=useState(null);
+  const [viewSessionOverride,setViewSession]=useState(null);
   const [draftDepartment,setDraftDepartment]=useState("");
   const [draftLevel,setDraftLevel]=useState("");
   const [academicOptions,setAcademicOptions]=useState(null);
+  const [optionRevision,refreshOptions]=useState(0);
+  const [optionError,setOptionError]=useState("");
+  const sessionFilter=sessionOverride===null?(currentSession?.id||""):sessionOverride;
+  const selectedSession=academicOptions?.sessions.find(s=>s.id===sessionFilter)|| (currentSession?.id===sessionFilter?currentSession:null);
+  const canHaveSecond=!sessionFilter||!selectedSession||selectedSession.semesterCount!==1;
+  const requestedSemester=semesterOverride===null?(sessionFilter===currentSession?.id&&currentSemester?String(currentSemester):""):semesterOverride;
+  const semesterFilter=requestedSemester==="2"&&!canHaveSecond?"":requestedSemester;
+  const viewSession=viewSessionOverride===null?(currentSession?.id||""):viewSessionOverride;
+  const periodKey=sessionFilter+":"+semesterFilter;
+  const manualPeriod=useRef("");
+  const previousPeriod=useRef(null);
   useEffect(()=>{
     if(!admin)return;
-    const controller=new AbortController();
-    api.get("/academic/options",{signal:controller.signal,notifyOnError:false}).then(({data})=>{if(!controller.signal.aborted)setAcademicOptions(data.data);}).catch(()=>{});
+    const controller=new AbortController();setOptionError("");
+    api.get("/academic/options",{signal:controller.signal,notifyOnError:false}).then(({data})=>{if(!controller.signal.aborted)setAcademicOptions(data.data);}).catch(e=>{if(!controller.signal.aborted)setOptionError(apiErrorMessage(e));});
     return ()=>controller.abort();
-  },[admin]);
-  useEffect(()=>{ let active=true; if(!student) api.get("/academic/current-session").then(({data})=>{ if(active && data.data.session){setCurrentSession(data.data.session);setCurrentSemester(data.data.semester??null);setSemesterFilter(data.data.semester?String(data.data.semester):"");setSessionFilter(data.data.session.id);setViewSession(data.data.session.id);const period=data.data.teachingPeriod;setWeeklyForm(prior=>prior.lastDate?prior:{...prior,firstDate:[lagosDate(),period?.startsOn||String(data.data.session.startsAt).slice(0,10)].sort().at(-1),lastDate:period?.endsOn||""});} }).catch(()=>{}); return ()=>{active=false;}; },[student]);
+  },[admin,optionRevision,currentSession?.id,currentSemester]);
   useEffect(()=>{
-    if(!admin||!sessionFilter||!semesterFilter||weeklyEditing||replacing)return;
-    const controller=new AbortController();api.get("/academic/semester-period",{params:{sessionId:sessionFilter,semester:semesterFilter},signal:controller.signal,notifyOnError:false}).then(({data})=>{const p=data.data.teachingPeriod;if(!controller.signal.aborted&&p)setWeeklyForm(old=>({...old,firstDate:[lagosDate(),p.startsOn].sort().at(-1),lastDate:p.endsOn}));}).catch(()=>{});
+    if(!admin)return;
+    const refresh=()=>refreshOptions(n=>n+1);
+    window.addEventListener("focus",refresh);const timer=window.setInterval(()=>{if(!document.hidden)refresh();},30000);return ()=>{window.removeEventListener("focus",refresh);window.clearInterval(timer);};
+  },[admin]);
+  useEffect(()=>{
+    if(!admin||weeklyEditing||replacing||periodLoading)return;
+    const changed=previousPeriod.current!==periodKey;
+    previousPeriod.current=periodKey;
+    if(changed) {
+      manualPeriod.current="";
+      setWeeklyForm(old=>({...old,assignmentId:old.assignmentId && (workspace?.assignments||[]).some(a=>a.id===old.assignmentId&&(!sessionFilter||a.course.sessionId===sessionFilter)&&(!semesterFilter||a.course.semester===Number(semesterFilter)))?old.assignmentId:"",...defaultPeriod(selectedSession||{startsAt:lagosDate()})}));
+    }
+    if(!sessionFilter||!semesterFilter)return;
+    // The inherited period comes from the shared provider; historical choices
+    // use their own saved teaching dates instead of reusing the current year.
+    if(sessionFilter===currentSession?.id&&Number(semesterFilter)===currentSemester) {
+      if(manualPeriod.current!==periodKey)setWeeklyForm(old=>({...old,firstDate:[lagosDate(),currentTeachingPeriod?.startsOn||String(selectedSession?.startsAt||lagosDate()).slice(0,10)].sort().at(-1),lastDate:currentTeachingPeriod?.endsOn||""}));
+      return;
+    }
+    const controller=new AbortController();
+    api.get("/academic/semester-period",{params:{sessionId:sessionFilter,semester:semesterFilter},signal:controller.signal,notifyOnError:false}).then(({data})=>{
+      const p=data.data.teachingPeriod;
+      if(!controller.signal.aborted&&manualPeriod.current!==periodKey)setWeeklyForm(old=>({...old,firstDate:[lagosDate(),p?.startsOn||String(selectedSession?.startsAt||lagosDate()).slice(0,10)].sort().at(-1),lastDate:p?.endsOn||""}));
+    }).catch(()=>{});
     return()=>controller.abort();
-  },[admin,sessionFilter,semesterFilter,weeklyEditing,replacing]);
+  },[admin,periodKey,currentSession?.id,currentSemester,currentTeachingPeriod?.startsOn,currentTeachingPeriod?.endsOn,selectedSession?.startsAt,periodLoading,weeklyEditing,replacing]);
   const [form, setForm] = useState(blank);
   const [editing, setEditing] = useState(null);
   const [cancelling, setCancelling] = useState(null);
@@ -120,7 +153,7 @@ export default function TimetableWorkspace() {
     const drafts = visibleDrafts;
     if (!drafts.length || !await confirm({ title: "Publish weekly timetable?", message: "All displayed draft classes will repeat each selected weekday through their chosen date ranges. They become visible to staff and eligible students only after publication. Existing timetable conflicts will prevent publication.", confirmLabel: "Publish timetable" })) return;
     if(await mutate("POST", "/timetable/weekly/publish", { entries: drafts.map(d => ({id:d.id,version:d.version})) }, "Weekly timetable published")) {
-      const first = drafts.map(d => d.firstDate).sort()[0]; setViewSession(""); setDepartment(""); setCourse(""); setRange({from:monday(first),to:addDays(monday(first),6)});
+      const first = drafts.map(d => d.firstDate).sort()[0]; setDepartment(""); setCourse(""); setRange({from:monday(first),to:addDays(monday(first),6)});
     }
   }
   async function removeWeekly(draft) {
@@ -144,16 +177,16 @@ export default function TimetableWorkspace() {
   }
   const records = workspace?.meetings || [];
   const visible = records.filter((item) => (!course || item.course.id === course) && (!department || item.course.departmentId === department) && (!viewSession || item.course.sessionId === viewSession));
-  const viewSessionOptions = [...new Map(records.map(item => [item.course.sessionId,item.course.session])).entries()];
-  const departmentOptions = [...new Map(records.map(item => [item.course.departmentId,item.course.department])).entries()];
+  const viewSessionOptions = academicOptions?.sessions.map(s=>[s.id,s.name]) || [...new Map(records.map(item => [item.course.sessionId,item.course.session])).entries()];
+  const departmentOptions = academicOptions?.departments.map(d=>[d.id,d.name]) || [...new Map(records.map(item => [item.course.departmentId,item.course.department])).entries()];
   const courseOptions = [...new Map(records.map((item) => [item.course.id, item.course])).values()];
   const weekMode = rangeValid && (+new Date(range.to) - +new Date(range.from)) === 6*dayMs;
   const groups = (weekMode ? Array.from({length:7},(_,i)=>addDays(range.from,i)) : [...new Set(visible.map(item=>lagosDate(new Date(item.startsAt))))]).map(day => [day, visible.filter(item=>lagosDate(new Date(item.startsAt))===day)]);
   const pdfPath = rangeValid ? "/timetable/pdf?" + new URLSearchParams({ from: toLagosIso(range.from+"T00:00"), to:toLagosIso(addDays(range.to,1)+"T00:00"), ...(department || sharedDepartment ? {departmentId: department || sharedDepartment} : {}), ...(course?{courseId:course}:{}), ...(viewSession?{sessionId:viewSession}:{}) }) : "";
-  const sessionOptions = [...new Map((workspace?.assignments || []).map(a=>[a.course.sessionId,a.course.session])).entries()];
+  const sessionOptions = (academicOptions?.sessions || [...new Map((workspace?.assignments||[]).map(a=>[a.course.sessionId,{id:a.course.sessionId,name:a.course.session,semesterCount:a.course.semesterCount}])).values()]).filter(s=>s.isActive!==false||s.id===sessionFilter);
   const editorDepartments=(academicOptions?.departments||[...new Map((workspace?.assignments||[]).map(a=>[a.course.departmentId,{id:a.course.departmentId,name:a.course.department}])).values()]).filter(d=>d.isActive!==false);
   const editorLevels=(academicOptions?.levels||[...new Map((workspace?.assignments||[]).map(a=>[a.course.levelId,{id:a.course.levelId,name:a.course.level}])).values()]).filter(l=>l.isActive!==false);
-  const weeklyOptions = (workspace?.assignments || []).filter(a=>draftDepartment&&draftLevel&&a.course.departmentId===draftDepartment&&a.course.levelId===draftLevel&&(!sessionFilter || a.course.sessionId===sessionFilter)&&(!semesterFilter||a.course.semester===Number(semesterFilter))&&(!replacing||a.course.id===replacing.course.id));
+  const weeklyOptions = (workspace?.assignments || []).filter(a=>editorDepartments.some(d=>d.id===draftDepartment)&&editorLevels.some(l=>l.id===draftLevel)&&draftDepartment&&draftLevel&&a.course.departmentId===draftDepartment&&a.course.levelId===draftLevel&&(!sessionFilter || a.course.sessionId===sessionFilter)&&(!semesterFilter||a.course.semester===Number(semesterFilter))&&(!replacing||a.course.id===replacing.course.id));
   const visibleDrafts=(workspace?.drafts||[]).filter(d=>(!sessionFilter||d.course.sessionId===sessionFilter)&&(!semesterFilter||d.course.semester===Number(semesterFilter)));
   function chooseReplacement(rule){setWeeklyEditing(null);setReplacing(rule);setSessionFilter(rule.course.sessionId);setSemesterFilter(String(rule.course.semester));setDraftDepartment(rule.course.departmentId);setDraftLevel(rule.course.levelId);setWeeklyForm({assignmentId:rule.assignmentId,weekday:rule.weekday,startTime:rule.startTime,endTime:rule.endTime,firstDate:[lagosDate(),rule.firstDate].sort().at(-1),lastDate:rule.lastDate,venue:rule.venue});weeklyEditorRef.current?.scrollIntoView({block:"start"});}
   const assignmentOptions = (workspace?.assignments || []).filter((item) => !editing || item.course.id === editing.course.id);
@@ -180,7 +213,7 @@ export default function TimetableWorkspace() {
       <fieldset disabled={busy} className="student-field-grid">
         <label>From<input type="date" value={range.from} onChange={(e) => { setCourse(""); setRange({ ...range, from: e.target.value }); }} /></label>
         <label>Through<input type="date" value={range.to} onChange={(e) => { setCourse(""); setRange({ ...range, to: e.target.value }); }} /></label>
-        {!student && <label>Academic session<select value={viewSession} onChange={e=>setViewSession(e.target.value)}><option value="">All sessions</option>{currentSession && !viewSessionOptions.some(([id])=>id===currentSession.id) && <option value={currentSession.id}>{currentSession.name} (current)</option>}{viewSessionOptions.map(([id,name])=><option value={id} key={id}>{name}{id===currentSession?.id?" (current)":""}</option>)}</select></label>}
+        {!student && <label>Academic session<select value={viewSessionOverride===null?"__current":viewSessionOverride} onChange={e=>setViewSession(e.target.value==="__current"?null:e.target.value)}><option value="__current">Follow Settings{currentSession?" · "+currentSession.name:""}</option><option value="">All sessions</option>{currentSession && !viewSessionOptions.some(([id])=>id===currentSession.id) && <option value={currentSession.id}>{currentSession.name} (current)</option>}{viewSessionOptions.map(([id,name])=><option value={id} key={id}>{name}{id===currentSession?.id?" (current)":""}</option>)}</select></label>}
         {!student && <label>Department<select value={department} onChange={e=>setDepartment(e.target.value)}><option value="">All departments</option>{departmentOptions.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>}
         <label>Course<select value={course} onChange={(e) => setCourse(e.target.value)}><option value="">All available courses</option>{courseOptions.map(({ id, code, title }) => <option key={id} value={id}>{code} · {title}</option>)}</select></label>
       </fieldset>
@@ -198,25 +231,26 @@ export default function TimetableWorkspace() {
       {workspace.truncated && <p role="status">Part of this timetable is shown. Choose a shorter date range to see all meetings.</p>}
       {admin && <section className="student-card" ref={weeklyEditorRef}>
         <h2>{replacing?"Replace future classes":weeklyEditing ? "Edit weekly draft" : "Draft the weekly timetable"}</h2>
+        {optionError&&<p role="alert">Academic options could not load. <button type="button" onClick={()=>refreshOptions(n=>n+1)}>Retry academic options</button></p>}
         <p>Choose each class once; it repeats on the same weekday until the last date you select, within the academic session. Drafts are private until you publish. Different levels can share the same time if they have different lecturers and venues.</p>
         <form className="student-form" onSubmit={saveWeekly}>
           <fieldset className="student-field-grid" disabled={busy}>
-            <label>Academic session<select disabled={!!replacing} value={sessionFilter} onChange={e=>{const chosen=(workspace?.assignments||[]).find(a=>a.course.sessionId===e.target.value)?.course;setSessionFilter(e.target.value);setWeeklyForm({...weeklyForm,assignmentId:"",firstDate:chosen?[lagosDate(),String(chosen.sessionStartsAt).slice(0,10)].sort().at(-1):lagosDate(),lastDate:""});}}><option value="">All configured sessions</option>{currentSession && !sessionOptions.some(([id])=>id===currentSession.id) && <option value={currentSession.id}>{currentSession.name} (current)</option>}{sessionOptions.map(([id,name])=><option key={id} value={id}>{name}{id===currentSession?.id?" (current)":""}</option>)}</select></label>
-            <label>Semester<select value={semesterFilter} disabled={!!replacing} onChange={e=>{setSemesterFilter(e.target.value);setWeeklyForm(old=>({...old,assignmentId:"",lastDate:""}));}}><option value="">Both semesters</option><option value="1">First semester</option><option value="2">Second semester</option></select></label>
+            <label>Academic session<select aria-label="Draft academic session" disabled={!!replacing} value={sessionOverride===null?"__current":sessionOverride} onChange={e=>{setSessionFilter(e.target.value==="__current"?null:e.target.value);setSemesterFilter(null);setWeeklyForm(old=>({...old,assignmentId:""}));}}><option value="__current">Follow Settings{currentSession?" · "+currentSession.name:" (no current year)"}</option><option value="">All configured sessions</option>{sessionOptions.map(s=><option key={s.id} value={s.id}>{s.name}{s.id===currentSession?.id?" (current)":""}</option>)}</select></label>
+            <label>Semester<select aria-label="Draft semester" value={semesterOverride===null?"__current":semesterOverride==="2"&&!canHaveSecond?"":semesterOverride} disabled={!!replacing} onChange={e=>{setSemesterFilter(e.target.value==="__current"?null:e.target.value);setWeeklyForm(old=>({...old,assignmentId:""}));}}><option value="__current">Follow Settings{semesterFilter&&semesterOverride===null?" · Semester "+semesterFilter:""}</option><option value="">{canHaveSecond?"Both semesters":"All available semesters"}</option><option value="1">First semester</option>{canHaveSecond&&<option value="2">Second semester</option>}</select></label>
             <label>Department<select required disabled={!!replacing} value={draftDepartment} onChange={e=>{setDraftDepartment(e.target.value);setDraftLevel("");setWeeklyForm(old=>({...old,assignmentId:""}));}}><option value="">Choose department</option>{editorDepartments.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
             <label>Level<select required disabled={!draftDepartment||!!replacing} value={draftLevel} onChange={e=>{setDraftLevel(e.target.value);setWeeklyForm(old=>({...old,assignmentId:""}));}}><option value="">Choose level</option>{editorLevels.map(l=><option value={l.id} key={l.id}>{l.name}</option>)}</select></label>
             <label>Course and lecturer<select required disabled={!draftDepartment||!draftLevel} value={weeklyForm.assignmentId} onChange={e=>{const a=weeklyOptions.find(a=>a.id===e.target.value);const changed=a&&(a.course.sessionId!==sessionFilter||String(a.course.semester)!==semesterFilter);if(a&&changed){setSessionFilter(a.course.sessionId);setSemesterFilter(String(a.course.semester));}const period=a&&(changed||!weeklyForm.lastDate)?defaultPeriod({startsAt:a.course.sessionStartsAt,endsAt:a.course.sessionEndsAt}):{};setWeeklyForm({...weeklyForm,assignmentId:e.target.value,...period});}}><option value="">Choose assignment</option>{weeklyOptions.map(a=><option key={a.id} value={a.id}>{a.course.code} · {a.course.title} · {a.course.programme} · {a.course.level} · {a.course.session} · Sem {a.course.semester} · {a.lecturer}</option>)}</select></label>
             <label>Weekday<select value={weeklyForm.weekday} onChange={e=>setWeeklyForm({...weeklyForm,weekday:Number(e.target.value)})}>{weekdays.map((name,i)=><option key={name} value={i+1}>{name}</option>)}</select></label>
             <label>Start time<input required type="time" value={weeklyForm.startTime} onChange={e=>setWeeklyForm({...weeklyForm,startTime:e.target.value})}/></label>
             <label>End time<input required type="time" value={weeklyForm.endTime} onChange={e=>setWeeklyForm({...weeklyForm,endTime:e.target.value})}/></label>
-            <details open={!weeklyForm.lastDate||!!replacing}><summary>Teaching period {weeklyForm.lastDate?weeklyForm.firstDate+" – "+weeklyForm.lastDate:"(choose dates or configure them in Settings)"}</summary><label>Repeat from (reused for next draft)<input required type="date" min={lagosDate()} value={weeklyForm.firstDate} onChange={e=>setWeeklyForm({...weeklyForm,firstDate:e.target.value})}/></label>
-            <label>Repeat through (reused for next draft)<input readOnly={!!replacing} required type="date" min={weeklyForm.firstDate} value={weeklyForm.lastDate} onChange={e=>setWeeklyForm({...weeklyForm,lastDate:e.target.value})}/></label></details>
+            <details open={!weeklyForm.lastDate||!!replacing}><summary>Teaching period {weeklyForm.lastDate?weeklyForm.firstDate+" – "+weeklyForm.lastDate:"(choose dates or configure them in Settings)"}</summary><label>Repeat from (reused for next draft)<input required type="date" min={lagosDate()} value={weeklyForm.firstDate} onChange={e=>{manualPeriod.current=periodKey;setWeeklyForm({...weeklyForm,firstDate:e.target.value});}}/></label>
+            <label>Repeat through (reused for next draft)<input readOnly={!!replacing} required type="date" min={weeklyForm.firstDate} value={weeklyForm.lastDate} onChange={e=>{manualPeriod.current=periodKey;setWeeklyForm({...weeklyForm,lastDate:e.target.value});}}/></label></details>
             <label>Venue<input maxLength={120} required value={weeklyForm.venue} onChange={e=>setWeeklyForm({...weeklyForm,venue:e.target.value})}/></label>
           </fieldset>
           {draftDepartment&&draftLevel&&!weeklyOptions.length&&<p role="status">No active teaching assignments for this department and level in the selected session and semester. Publish a subject in Academic Setup and link its lecturer below.</p>}
           <div className="document-page-actions"><button className="button primary" disabled={busy||!draftDepartment||!draftLevel||!weeklyOptions.some(a=>a.id===weeklyForm.assignmentId)}>{replacing?"Replace future classes":weeklyEditing ? "Save draft changes":"Add draft class"}</button>{(weeklyEditing||replacing) && <button className="button secondary" type="button" onClick={()=>{setWeeklyEditing(null);setReplacing(null);setWeeklyForm(weeklyBlank(weeklyForm));}}>Discard changes</button>}</div>
         </form>
-        {!replacing&&draftDepartment&&draftLevel&&<TimetableLecturerPicker sessionId={sessionFilter} semester={semesterFilter} departmentId={draftDepartment} levelId={draftLevel} onAssigned={()=>setRevision(n=>n+1)} openInitially={!weeklyOptions.length}/>}
+        {!replacing&&draftDepartment&&draftLevel&&<TimetableLecturerPicker sessionId={sessionFilter} semester={semesterFilter} departmentId={draftDepartment} levelId={draftLevel} onAssigned={()=>{setRevision(n=>n+1);refreshOptions(n=>n+1);}} openInitially={!weeklyOptions.length}/>}
         <h3>Unpublished weekly classes ({visibleDrafts.length})</h3>
         <div className="weekly-table-wrap"><table className="weekly-table"><caption>Weekly draft schedule</caption><thead><tr><th>Weekday</th><th>Time</th><th>Course and lecturer</th><th>Venue</th><th>Repeats</th><th>Actions</th></tr></thead><tbody>
         {visibleDrafts.map(d=><tr key={d.id}><th scope="row">{weekdays[d.weekday-1]}</th><td>{d.startTime} – {d.endTime}<br/><small>{durationLabel(d.startTime,d.endTime)}</small></td><td><strong>{d.course.code} · {d.course.title}</strong><br/>{d.lecturer}<br/><small>{d.course.department} · {d.course.level}</small></td><td>{d.venue}</td><td>{d.firstDate} through {d.lastDate}</td><td><div className="document-page-actions"><button className="button secondary" disabled={busy} onClick={()=>{setReplacing(null);setWeeklyEditing(d);setSessionFilter(d.course.sessionId);setSemesterFilter(String(d.course.semester));setDraftDepartment(d.course.departmentId);setDraftLevel(d.course.levelId);setWeeklyForm({assignmentId:d.assignmentId,weekday:d.weekday,startTime:d.startTime,endTime:d.endTime,firstDate:d.firstDate,lastDate:d.lastDate,venue:d.venue});}}>Edit draft</button><button className="button secondary" disabled={busy} onClick={()=>removeWeekly(d)}>Remove draft</button></div></td></tr>)}

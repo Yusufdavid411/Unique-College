@@ -1,12 +1,17 @@
 import {useEffect,useState} from "react";
 import {api,apiErrorMessage} from "../api/client.js";
+import {useCurrentAcademicSession,useAcademicCatalogueRevision} from "../context/AcademicSessionContext.jsx";
 import {applicationYears,matchesApplicationPeriod} from "../api/applicationYear.js";
 export function useApplicationPeriod(records,initialYear,initialSession){
-  const [choice,setChoice]=useState(()=>initialYear?"year:"+initialYear:initialSession?"session:"+initialSession:null);
-  const [sessions,setSessions]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState("");
+  const context=useCurrentAcademicSession();
+  const catalogueRevision=useAcademicCatalogueRevision();
+  const [choiceOverride,setChoice]=useState(()=>initialYear?"year:"+initialYear:initialSession?"session:"+initialSession:null);
+  const [sessions,setSessions]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[serverSession,setServerSession]=useState(null);
+  const defaultSession=context.refresh&&!context.loading?context.session?.id:serverSession;
+  const choice=choiceOverride??(defaultSession?"session:"+defaultSession:"");
   useEffect(()=>{const controller=new AbortController();api.get("/applications/registration-periods",{signal:controller.signal,notifyOnError:false}).then(({data})=>{
-    if(!controller.signal.aborted){setSessions(data.data.sessions);setChoice(old=>old??(data.data.currentSessionId?"session:"+data.data.currentSessionId:""));}
-  }).catch(e=>{if(!controller.signal.aborted){setError(apiErrorMessage(e));setChoice(old=>old??"");}}).finally(()=>{if(!controller.signal.aborted)setLoading(false);});return()=>controller.abort();},[]);
+    if(!controller.signal.aborted){setSessions(data.data.sessions);setServerSession(data.data.currentSessionId);setError("");}
+  }).catch(e=>{if(!controller.signal.aborted){setError(apiErrorMessage(e));}}).finally(()=>{if(!controller.signal.aborted)setLoading(false);});return()=>controller.abort();},[catalogueRevision]);
   const year=choice?.startsWith("year:")?choice.slice(5):"";
   const sessionId=choice?.startsWith("session:")?choice.slice(8):"";
   const session=sessions.find(s=>s.id===sessionId);

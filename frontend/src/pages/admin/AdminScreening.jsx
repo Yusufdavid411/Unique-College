@@ -15,6 +15,7 @@ export default function AdminScreening() {
   const [records, setRecords] = useState([]);
   const period=useApplicationPeriod(records,searchParams.get("year"),searchParams.get("sessionId"));
   const [selected, setSelected] = useState([]);
+  useEffect(()=>{setSelected([]);},[period.choice]);
   const [list, setList] = useState(() => searchParams.get("tab") === "invited" ? "invited" : "awaiting");
   const [search, setSearch] = useState(() => (searchParams.get("search") || "").slice(0, 100));
   const [revision, setRevision] = useState(0);

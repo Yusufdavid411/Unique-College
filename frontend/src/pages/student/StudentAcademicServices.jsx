@@ -21,9 +21,11 @@ function EnrolmentPicker({ value, onChange }) {
 }
 
 export function StudentCourseRegistration() {
+  const {record:studentRecord}=useStudent();
   const confirm = useConfirmation();
   const [enrolmentId, setEnrolmentId] = useState("");
   const [semester, setSemester] = useState(1);
+  const semesterCount=studentRecord.enrolments.find(item=>item.id===enrolmentId)?.session.semesterCount||2;
   const [record, setRecord] = useState(null);
   const [selected, setSelected] = useState([]);
   const [revision, setRevision] = useState(0);
@@ -52,8 +54,8 @@ export function StudentCourseRegistration() {
   const courses = locked ? record.registration.items.map((item) => ({ ...item, id: item.courseId })) : record?.courses || [];
   const units = courses.filter((item) => selected.includes(item.id)).reduce((sum, item) => sum + item.creditUnits, 0);
   return <><header className="student-page-heading"><span className="eyebrow">Academic registration</span><h1>Course registration</h1></header>
-    <EnrolmentPicker value={enrolmentId} onChange={setEnrolmentId} />
-    {enrolmentId && <section className="student-card"><label>Semester<select value={semester} disabled={busy} onChange={(event) => setSemester(Number(event.target.value))}><option value={1}>First semester</option><option value={2}>Second semester</option></select></label></section>}
+    <EnrolmentPicker value={enrolmentId} onChange={id=>{setSemester(1);setEnrolmentId(id);}} />
+    {enrolmentId && <section className="student-card"><label>Semester<select value={semester} disabled={busy} onChange={(event) => setSemester(Number(event.target.value))}><option value={1}>First semester</option>{semesterCount>1&&<option value={2}>Second semester</option>}</select></label></section>}
     <ErrorToast message={error} />
     {enrolmentId && !record && !error && <p role="status">Loading registration…</p>}
     {record && <form className="student-card student-form" onSubmit={submit}>
@@ -75,10 +77,12 @@ export function StudentCourseRegistration() {
 }
 
 export function StudentResults() {
+  const {record:studentRecord}=useStudent();
   const [enrolmentId, setEnrolmentId] = useState("");
   const [items, setItems] = useState(null);
   const [summary, setSummary] = useState(null);
   const [semester, setSemester] = useState("ALL");
+  const semesterCount=studentRecord.enrolments.find(item=>item.id===enrolmentId)?.session.semesterCount||2;
   const [error, setError] = useState("");
   useEffect(() => {
     const controller = new AbortController(); setItems(null); setSummary(null); setSemester("ALL"); setError("");
@@ -99,7 +103,7 @@ export function StudentResults() {
         <ul>{summary.policy.bands.map(band => <li key={band.label}>{band.label}: from {band.minimum}% · {band.points} grade points</li>)}</ul>
         <ul>{summary.policy.components.map(part => <li key={part.name}>{part.name} · {part.weight}%</li>)}</ul></details> : <p>No grading scale is approved for this programme/session. Results without an approved policy remain scores out of 100.</p>}
     </section>}
-    {items && <section className="student-card"><h2>Published results</h2><label>Semester<select value={semester} onChange={event => setSemester(event.target.value)}><option value="ALL">Both semesters</option><option value="1">First semester</option><option value="2">Second semester</option></select></label>
+    {items && <section className="student-card"><h2>Published results</h2><label>Semester<select value={semester} onChange={event => setSemester(event.target.value)}><option value="ALL">{semesterCount>1?"Both semesters":"All results"}</option><option value="1">First semester</option>{semesterCount>1&&<option value="2">Second semester</option>}</select></label>
       {shown.length ? <div className="admin-table-wrap"><table><thead><tr><th>Course</th><th>Semester</th><th>Units</th><th>Score / 100</th><th>Grade</th><th>Grade points</th></tr></thead><tbody>{shown.map(item => <tr key={item.id}><td>{item.registrationItem.code} · {item.registrationItem.title}{item.corrected && <small> · Amended</small>}</td><td>{item.registrationItem.registration.semester}</td><td>{item.registrationItem.creditUnits}</td><td>{item.score}</td><td>{item.grade?.label ?? "Not configured"}</td><td>{item.grade?.points ?? "—"}</td></tr>)}</tbody></table></div> : <p>No results have been published for this selection.</p>}</section>}
   </>;
 }

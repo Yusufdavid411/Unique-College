@@ -15,3 +15,12 @@ export function AcademicSessionProvider({children}){
   return <AcademicSessionContext.Provider value={{...state,select,refresh}}>{children}</AcademicSessionContext.Provider>;
 }
 export const useCurrentAcademicSession=()=>useContext(AcademicSessionContext);
+
+// Pages with permission-scoped academic catalogues revalidate after the admin
+// changes the active period or returns to an open portal tab.
+export function useAcademicCatalogueRevision(){
+  const {session,semester}=useCurrentAcademicSession();
+  const [revision,setRevision]=useState(0);
+  useEffect(()=>{const refresh=()=>{if(!document.hidden)setRevision(value=>value+1);};window.addEventListener("focus",refresh);document.addEventListener("visibilitychange",refresh);return()=>{window.removeEventListener("focus",refresh);document.removeEventListener("visibilitychange",refresh);};},[]);
+  return [session?.id||"",semester||"",revision].join(":");
+}

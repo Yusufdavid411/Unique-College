@@ -22,14 +22,15 @@ export default function DirectStudentAdmission({ options, defaults, onSaved }) {
   const programmes = options?.programmes.filter(item => item.isActive && item.department.isActive && item.department.id === departmentId) || [];
   const sessions = options?.sessions.filter(item => item.isActive) || [];
   const levels = options?.levels.filter(item => item.isActive) || [];
-  const validScope = departments.some(item => item.id === departmentId) && programmes.some(item => item.id === programmeId) && sessions.some(item => item.id === sessionId) && levels.some(item => item.id === levelId);
+  const selectedProgramme=programmeId|| (programmes.length===1?programmes[0].id:"");
+  const validScope = departments.some(item => item.id === departmentId) && programmes.some(item => item.id === selectedProgramme) && sessions.some(item => item.id === sessionId) && levels.some(item => item.id === levelId);
   async function submit(event) {
     event.preventDefault();
     if (busy || !fields.confirmed || !validScope) return;
     setBusy(true);
     setError("");
     try {
-      const response = await api.post("/students/direct-admission", { ...fields, departmentId, programmeId, sessionId, levelId });
+      const response = await api.post("/students/direct-admission", { ...fields, departmentId, programmeId:selectedProgramme, sessionId, levelId });
       const student = response.data.data;
       setCreated(student);
       setFields(empty);
@@ -65,10 +66,11 @@ export default function DirectStudentAdmission({ options, defaults, onSaved }) {
         <label>Student email<input required type="email" maxLength={254} value={fields.email} autoComplete="off" onChange={event => change("email",event.target.value)} /></label>
         <label>Contact phone number<input required type="tel" minLength={7} maxLength={30} value={fields.phoneNumber} onChange={event => change("phoneNumber",event.target.value)} /></label>
         <label>Department<select aria-label="Admission department" required value={departmentId} onChange={event => { setDepartmentId(event.target.value); setProgrammeId(""); change("confirmed",false); }}><option value="">Choose a department</option>{departments.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-        <label>Programme<select aria-label="Admission programme" required value={programmeId} disabled={!departmentId} onChange={changeScope(setProgrammeId)}><option value="">Choose programme</option>{programmes.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+        <label>Programme<select aria-label="Admission programme" required value={selectedProgramme} disabled={!departmentId || !programmes.length} onChange={changeScope(setProgrammeId)}><option value="">Choose programme</option>{programmes.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         <label>Academic session<select aria-label="Admission academic session" required value={sessionId} onChange={changeScope(setSessionId)}><option value="">Choose academic session</option>{sessions.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         <label>Level<select aria-label="Admission level" required value={levelId} onChange={changeScope(setLevelId)}><option value="">Choose level</option>{levels.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
       </div>
+      {departmentId&&!programmes.length&&<AdminNotice>No active enrolment programme for this department yet. In <Link to={portalPath("/admin/settings")+"?tab=academic"}>Settings → Academic setup</Link>, select Use for student enrolment for the department, then return here.</AdminNotice>}
       <label>Reason / institutional approval reference<textarea required minLength={5} maxLength={1000} value={fields.reason} onChange={event => change("reason",event.target.value)} /></label>
       <label className="direct-admission-confirm"><input type="checkbox" required checked={fields.confirmed} onChange={event => change("confirmed",event.target.checked)} /><span>I have verified the person's identity and the college has approved this exceptional admission for the selected academic assignment.</span></label>
       <div className="portal-form-actions"><button type="submit" className="button primary" disabled={busy || !fields.confirmed || !validScope}>{busy ? "Adding student…" : "Confirm direct admission"}</button></div>

@@ -26,7 +26,7 @@ const assignmentInclude = { staff: { select: { id: true, name: true, role: true,
 const meetingInclude = { assignment: { include: assignmentInclude } };
 
 function publicCourse(course) {
-  return { id: course.id, code: course.code, title: course.title, programme: course.programme.name, session: course.session.name, sessionId: course.sessionId, sessionStartsAt: course.session.startsAt, sessionEndsAt: course.session.endsAt, level: course.level.name, levelId: course.levelId, semester: course.semester, department: course.department.name, departmentId: course.departmentId };
+  return { id: course.id, code: course.code, title: course.title, programme: course.programme.name, session: course.session.name, sessionId: course.sessionId, sessionStartsAt: course.session.startsAt, sessionEndsAt: course.session.endsAt, semesterCount: course.session.semesterCount, level: course.level.name, levelId: course.levelId, semester: course.semester, department: course.department.name, departmentId: course.departmentId };
 }
 function meetingView(meeting, canManage) {
   const a = meeting.assignment;
@@ -96,7 +96,7 @@ router.get("/pdf", roles, asyncHandler(async (req, res) => {
 const weeklyInput = z.object({ assignmentId: uuid, departmentId: uuid.optional(), levelId: uuid.optional(), weekday: z.number().int().min(1).max(7), startTime: z.string(), endTime: z.string(), firstDate: z.string(), lastDate: z.string(), venue: z.string().min(1).max(120) }).strict();
 const adminOnly = requireRole("ADMIN");
 const masterFilter = z.object({ sessionId:uuid.optional(), departmentId:uuid.optional(),levelId:uuid.optional(),courseId:uuid.optional(),semester:z.coerce.number().int().min(1).max(2).optional() }).strict();
-async function readMaster(req) {
+async function readMaster(req, includeOptions=false) {
   const filters=masterFilter.parse(req.query), now=new Date();
   const where={publishedAt:{not:null},assignment:{course:{...(filters.sessionId?{sessionId:filters.sessionId}:{}),...(filters.departmentId?{departmentId:filters.departmentId}:{}),...(filters.levelId?{levelId:filters.levelId}:{}),...(filters.courseId?{id:filters.courseId}:{}),...(filters.semester?{semester:filters.semester}:{})}}};
   const rules=await prisma.weeklyTimetableEntry.findMany({where,include:{assignment:{include:assignmentInclude},meetings:{where:{startsAt:{gte:now}},select:{id:true,startsAt:true,endsAt:true,cancelledAt:true,cancelReason:true,venueKey:true,assignmentId:true},orderBy:{startsAt:"asc"}}},orderBy:[{weekday:"asc"},{startTime:"asc"},{id:"asc"}],take:1501});
@@ -105,9 +105,21 @@ async function readMaster(req) {
     const exceptions=row.meetings.filter(m=>m.cancelledAt || m.venueKey!==row.venueKey || m.assignmentId!==row.assignmentId || ((new Date(+m.startsAt+3600000).getUTCDay()||7)!==row.weekday) || new Date(+m.startsAt+3600000).toISOString().slice(11,16)!==row.startTime || new Date(+m.endsAt+3600000).toISOString().slice(11,16)!==row.endTime).length;
     return {...draftView(row),publishedAt:row.publishedAt,nextMeetingId:open[0]?.id||null,nextMeetingAt:open[0]?.startsAt||null,exceptions,remaining:open.length,status:row.meetings.length && !open.length && row.meetings.some(m=>m.cancelReason==="Weekly schedule replaced.")?"REPLACED":!assignmentAvailable(row.assignment)?"UNAVAILABLE":open.length?"PUBLISHED":"ENDED"};
   });
-  return {rules:items,truncated:rules.length>1500};
+  const result={rules:items,truncated:rules.length>1500};
+  if(includeOptions) {
+    // Staff already have access to the published school-wide schedule. These
+    // names and IDs are academic catalogue metadata, not student/staff records.
+    const label={id:true,name:true,isActive:true};
+    const [sessions,departments,levels]=await Promise.all([
+      prisma.academicSession.findMany({select:{...label,semesterCount:true},orderBy:{startsAt:"desc"},take:1000}),
+      prisma.academicDepartment.findMany({select:label,orderBy:{name:"asc"},take:1000}),
+      prisma.academicLevel.findMany({select:label,orderBy:{name:"asc"},take:1000})
+    ]);
+    result.options={sessions,departments,levels};
+  }
+  return result;
 }
-router.get("/weekly/master",managerRoles,asyncHandler(async(req,res)=>ok(res,await readMaster(req))));
+router.get("/weekly/master",managerRoles,asyncHandler(async(req,res)=>ok(res,await readMaster(req,true))));
 router.get("/weekly/master.pdf",managerRoles,asyncHandler(async(req,res)=>{
   const master=await readMaster(req);
   if(master.truncated) throw fail("Select one session or department to export the complete weekly timetable.",422);

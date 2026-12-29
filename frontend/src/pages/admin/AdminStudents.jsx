@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, apiErrorMessage } from "../../api/client.js";
 import { portalPath } from "../../api/portalLinks.js";
-import { useCurrentAcademicSession } from "../../context/AcademicSessionContext.jsx";
+import { useCurrentAcademicSession, useAcademicCatalogueRevision } from "../../context/AcademicSessionContext.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 import AdminNotice from "../../components/AdminNotice.jsx";
 import StudentProgressionWorkspace from "../../components/StudentProgressionWorkspace.jsx";
@@ -12,7 +12,9 @@ import AdminDirectorySearch from "../../components/AdminDirectorySearch.jsx";
 
 export default function AdminStudents() {
   const { user } = useAuth();
-  const {session:currentSession}=useCurrentAcademicSession();
+  const {session:currentSession,loading:periodLoading}=useCurrentAcademicSession();
+  const catalogueRevision=useAcademicCatalogueRevision();
+  const [manualSession,setManualSession]=useState(false);
   const staff = user?.role === "STAFF";
   const listPath = staff ? "/staff/registry" : "/admin/students";
   const [result, setResult] = useState({ students: [], total: 0 });
@@ -34,7 +36,7 @@ export default function AdminStudents() {
       .then(({ data }) => { if (!controller.signal.aborted) setOptions(data.data); })
       .catch((failure) => { if (!controller.signal.aborted) setOptionsError(apiErrorMessage(failure)); });
     return () => controller.abort();
-  }, [revision]);
+  }, [revision,catalogueRevision]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -49,7 +51,7 @@ export default function AdminStudents() {
     return () => controller.abort();
   }, [query, revision]);
 
-  useEffect(()=>{if(currentSession && options?.sessions.some(item=>item.id===currentSession.id))setQuery(old=>old.sessionId?old:{...old,sessionId:currentSession.id,page:1});},[currentSession?.id,options]);
+  useEffect(()=>{if(!manualSession&&!periodLoading&&options){const id=options.sessions.some(item=>item.id===currentSession?.id)?currentSession.id:"";setQuery(old=>old.sessionId===id?old:{...old,sessionId:id,page:1});}},[currentSession?.id,options,manualSession,periodLoading]);
 
   return <div className="admin-page">
     <header className="admin-header"><span className="eyebrow">Student records</span><h1>Students</h1><p>Choose the academic year first. Department and level are optional filters. Open a student to review their individual details, or expand the relevant student workflow below.</p>{(!staff || user.permissions.includes("applications.read")) && <Link className="button secondary" to={portalPath(staff ? "/staff/applications" : "/admin/applications")}>Review applications</Link>}</header>
@@ -57,12 +59,13 @@ export default function AdminStudents() {
       <summary>Add student directly</summary>
       {showDirectAdmission && <DirectStudentAdmission options={options} defaults={query} onSaved={student => {
         setSearch("");
+        setManualSession(student.sessionId!==currentSession?.id);
         setQuery({ page: 1, search: "", sessionId: student.sessionId, departmentId: student.departmentId, levelId: student.levelId });
         setRevision(value => value + 1);
       }} />}
     </details>}
     <div className="form-panel settings-field-grid">
-      <label>Academic session<select aria-label="Academic session" value={query.sessionId} disabled={!options} onChange={(event) => setQuery({ page: 1, search, sessionId: event.target.value, departmentId: "", levelId:"" })}><option value="">Choose a session</option>{options?.sessions.map((session) => <option key={session.id} value={session.id}>{session.name}</option>)}<option value="unassigned">Not yet assigned to a session</option></select></label>
+      <label>Academic session<select aria-label="Academic session" value={query.sessionId} disabled={!options} onChange={(event) => {setManualSession(event.target.value!==currentSession?.id);setQuery({ page: 1, search, sessionId: event.target.value, departmentId: "", levelId:"" });}}><option value="">Choose a session</option>{options?.sessions.map((session) => <option key={session.id} value={session.id}>{session.name}</option>)}<option value="unassigned">Not yet assigned to a session</option></select></label>
       <label>Department<select aria-label="Department" value={query.departmentId} disabled={!options || !query.sessionId || query.sessionId === "unassigned"} onChange={(event) => setQuery({ ...query, page: 1, departmentId: event.target.value })}><option value="">All departments</option>{options?.departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}</select></label>
       <label>Level<select aria-label="Level" value={query.levelId} disabled={!options || !query.sessionId || query.sessionId === "unassigned"} onChange={event=>setQuery({...query,page:1,levelId:event.target.value})}><option value="">All levels</option>{options?.levels.map(level=><option key={level.id} value={level.id}>{level.name}</option>)}</select></label>
     </div>

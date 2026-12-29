@@ -106,7 +106,12 @@ test("timetable maps each actor to its own academic scope; collisions, stale wri
     const beforeWeekly=await success(await call("/timetable/workspace"+weeklyQuery,outsider));
     assert.equal(beforeWeekly.meetings.length,0);assert.equal(beforeWeekly.drafts.length,0);
     const masterPath="/timetable/weekly/master";
-    assert.equal((await success(await call(masterPath,outsider))).rules.length,0);
+    const emptyMaster=await success(await call(masterPath,outsider));
+    assert.equal(emptyMaster.rules.length,0);
+    // Full setting-backed catalog is available before the first publication.
+    assert.ok(emptyMaster.options.sessions.some(s=>s.id===session.id&&s.semesterCount===2));
+    assert.ok(emptyMaster.options.departments.some(d=>d.id===deptA.id));
+    assert.ok(emptyMaster.options.levels.some(l=>l.id===level.id));
     assert.equal((await call(masterPath,student)).status,403);
     assert.equal((await success(await call("/timetable/workspace"+weeklyQuery,admin))).drafts.length,2);
     const refs=rows=>({entries:rows.map(r=>({id:r.id,version:r.version}))});
@@ -196,6 +201,9 @@ test("timetable maps each actor to its own academic scope; collisions, stale wri
     assert.equal(publishedPair.length,2);assert.equal(+publishedPair[0].startsAt,+publishedPair[1].startsAt);assert.equal(+publishedPair[0].endsAt,+publishedPair[1].endsAt);
     const upperMaster=await success(await call(masterPath+"?levelId="+upperLevel.id+"&departmentId="+deptA.id,outsider));
     assert.deepEqual(upperMaster.rules.map(r=>r.id),[upperDraft.id]);
+    assert.ok(upperMaster.options.levels.some(l=>l.id===level.id)); // still available to switch filters
+    const emptyScope=await success(await call(masterPath+"?levelId="+upperLevel.id+"&departmentId="+deptB.id,outsider));
+    assert.equal(emptyScope.rules.length,0);assert.ok(emptyScope.options.departments.some(d=>d.id===deptB.id));
     const upperPdf=await call(masterPath+".pdf?levelId="+upperLevel.id+"&departmentId="+deptA.id,outsider);assert.equal(upperPdf.status,200);
     const upperScope="?from="+encodeURIComponent(parallelDate+"T00:00:00+01:00")+"&to="+encodeURIComponent(parallelDate+"T23:59:00+01:00")+"&levelId="+upperLevel.id;
     assert.equal((await success(await call("/timetable/workspace"+upperScope,outsider))).meetings.length,1);

@@ -5,7 +5,7 @@ import { ErrorToast } from "./ToastNotifications.jsx";
 import ResultCorrections from "./ResultCorrections.jsx";
 
 const watIso = (value) => new Date(value + "+01:00").toISOString();
-export default function AcademicOperations({ filter, programmes, semester="" }) {
+export default function AcademicOperations({ filter, programmes, semester="", semesterCount=2 }) {
   const confirm = useConfirmation();
   const [record, setRecord] = useState(null);
   const [revision, setRevision] = useState(0);
@@ -43,7 +43,7 @@ export default function AcademicOperations({ filter, programmes, semester="" }) 
       {record.canManage && <details><summary>Registration window & unit limits</summary><form className="student-form" onSubmit={saveWindow}>
         <fieldset className="student-field-grid" disabled={busy}>
           <label>Programme<select name="programmeId" required><option value="">Select programme</option>{programmes.filter((item) => item.departmentId === filter.departmentId).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-          <label>Semester<select name="semester" defaultValue={semester||"1"}><option value={1}>First semester</option><option value={2}>Second semester</option></select></label>
+          <label>Semester<select name="semester" defaultValue={semester||"1"}><option value={1}>First semester</option>{semesterCount>1&&<option value={2}>Second semester</option>}</select></label>
           <label>Opens (Nigeria/WAT)<input type="datetime-local" name="opensAt" required /></label><label>Closes (Nigeria/WAT)<input type="datetime-local" name="closesAt" required /></label>
           <label>Minimum units<input type="number" name="minUnits" min={0} max={100} required /></label><label>Maximum units<input type="number" name="maxUnits" min={1} max={100} required /></label>
         </fieldset><div><button className="button primary" type="submit" disabled={busy}>Save registration window</button></div>
