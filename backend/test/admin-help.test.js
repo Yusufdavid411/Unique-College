@@ -32,7 +32,7 @@ test("help guides have unique identities, concise steps, and valid admin routes 
       assert.ok(app.includes('path="' + child + '"'), link.path);
       assert.ok(!["fees","hostels","attendance","reporting"].includes(child), link.path);
       const tab = url.searchParams.get("tab");
-      if (tab) assert.ok(settings.includes('["' + tab + '"'), link.path);
+      if (tab) assert.ok(["academic","school","security"].includes(tab), link.path);
       assert.equal(portalPath(link.path, "admin.uniquecollegekwali.com"), link.path.slice(6));
       assert.equal(portalPath(link.path, "localhost"), link.path);
     }
@@ -50,6 +50,8 @@ test("Staff is a standalone admin navigation item immediately before Students; l
 test("One School & admissions section includes academic configuration and opening applications, keeping the old academic link compatible",()=>{
   const settings=fs.readFileSync(new URL("../../frontend/src/pages/admin/AdminSettings.jsx",import.meta.url),"utf8");
   assert.doesNotMatch(settings,/\["academic","Academic setup"/);
-  assert.match(settings,/tab==="school".*AdminAcademic embedded admissionsSection=\{<SchoolSettings/);
-  assert.match(settings,/requested==="academic"\?"school"/);
+  assert.match(settings,/AdminAcademic embedded.*admissionsSection=\{<SchoolSettings/);
+  assert.match(settings,/requested==="academic"\|\|requested==="school"/);
+  assert.match(settings,/summary>Account security<\/summary>/);
+  assert.doesNotMatch(settings,/settings-hub-card/);
 });

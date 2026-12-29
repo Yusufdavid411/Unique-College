@@ -83,7 +83,8 @@ test("course registration, layered results and timed CBT persist without cross-u
     batch = await change(successorOfficer, "FORWARD");
     assert.equal((await call("/academic-flow/results/"+batch.id+"/transition", successorOfficer, "POST", {action:"PUBLISH",note:"",version:batch.updatedAt})).status,403);
     assert.deepEqual(await success(await call("/academic-flow/student/results?enrolmentId=" + enrolment.id, student)), []);
-    batch = await change(general, "PUBLISH");
+    assert.equal((await call("/academic-flow/results/"+batch.id+"/transition",general,"POST",{action:"PUBLISH",note:"",version:batch.updatedAt})).status,422);
+    batch=await success(await call("/academic-flow/results/"+batch.id+"/transition",general,"POST",{action:"PUBLISH",note:"",version:batch.updatedAt,institutionalApprovalConfirmed:true}));
     const published = await success(await call("/academic-flow/student/results?enrolmentId=" + enrolment.id, student));
     assert.equal(Number(published[0].score), 78.5);
     assert.equal((await call("/academic-flow/student/results?enrolmentId=" + enrolment.id, otherStudent)).status, 403);

@@ -135,7 +135,7 @@ router.put("/courses/:id/results", staff, asyncHandler(async (req, res) => {
 }));
 router.post("/results/:id/transition", staff, asyncHandler(async (req, res) => {
   const id = uuid.parse(req.params.id);
-  const input = z.object({ action: z.enum(["SUBMIT", "FORWARD", "PUBLISH", "RETURN"]), note: z.string().trim().max(1000).default(""), version: z.string().datetime() }).strict().parse(req.body);
+  const input = z.object({ action: z.enum(["SUBMIT", "FORWARD", "PUBLISH", "RETURN"]), note: z.string().trim().max(1000).default(""), version: z.string().datetime(), institutionalApprovalConfirmed:z.literal(true).optional() }).strict().parse(req.body);
   ok(res, await auditedMutation(prisma, { actorId: req.user.id, action: "results." + input.action.toLowerCase(), targetType: "result_batch", targetId: id }, async (database) => {
     const batch = await database.courseResultBatch.findUnique({ where: { id }, include: { course: true, entries: true } });
     if (!batch) throw fail("Result batch not found.", 404);
@@ -149,8 +149,9 @@ router.post("/results/:id/transition", staff, asyncHandler(async (req, res) => {
       const expected = await database.courseRegistrationItem.count({ where: courseRosterWhere(batch.course) });
       if (!expected || expected !== batch.entries.length) throw fail("The approved class list changed. Refresh and complete every score.");
     }
+    if(input.action==="PUBLISH"&&!input.institutionalApprovalConfirmed)throw fail("Confirm that the college has formally approved these results for publication.",422);
     const next = input.action === "RETURN" ? "DRAFT" : stage[2];
-    const history = [...(Array.isArray(batch.history) ? batch.history : []), { actorId: req.user.id, action: input.action, from: batch.status, to: next, note: input.note, at: new Date().toISOString() }];
+    const history = [...(Array.isArray(batch.history) ? batch.history : []), { actorId: req.user.id, action: input.action, from: batch.status, to: next, note: input.note, ...(input.action==="PUBLISH"?{institutionalApprovalConfirmed:true}:{}), at: new Date().toISOString() }];
     return database.courseResultBatch.update({ where: { id }, data: { status: next, history, reviewNote: input.note || null, ...(next === "PUBLISHED" ? { publishedAt: new Date() } : {}) } });
   }, { isolationLevel: "Serializable", maxWait: 10000, timeout: 25000 }));
 }));

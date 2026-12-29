@@ -48,6 +48,8 @@ test("all seven defaults are additive and name/code edits retain UUIDs and stude
    assert.equal(session.semesterCount,2);
    const oneTerm=await ok(await call("/academic/sessions",admin,"POST",{name:tag+" Single term",startsAt:"2028-01-01",endsAt:"2028-12-31",semesterCount:1}));sessions.push(oneTerm.id);
    assert.equal(oneTerm.semesterCount,1);
+   const generatedCrossYear=await ok(await call("/academic/sessions",admin,"POST",{startsAt:"2095-09-01",endsAt:"2096-04-01"}));sessions.push(generatedCrossYear.id);assert.equal(generatedCrossYear.name,"2095/2096");
+   const generatedSingleYear=await ok(await call("/academic/sessions",admin,"POST",{startsAt:"2097-01-01",endsAt:"2097-11-01"}));sessions.push(generatedSingleYear.id);assert.equal(generatedSingleYear.name,"2097");
    assert.equal((await call("/academic/current-session",admin,"PUT",{sessionId:oneTerm.id,semester:2})).status,422);
    assert.equal((await ok(await call("/academic/current-session",admin))).session,null);
    assert.equal((await call("/academic/current-session",student)).status,403);

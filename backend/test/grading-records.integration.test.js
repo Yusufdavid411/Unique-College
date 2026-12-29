@@ -40,7 +40,8 @@ test("approved weighting, private GPA, formal corrections, transcripts and manua
     const fields={programmeId:programme.id,sessionId:session.id,name:"Fixture scale only",scaleMax:5,components:[{name:"Assessment",weight:40},{name:"Exam",weight:60}],bands:[{label:"Fail",minimum:0,points:0},{label:"Mid",minimum:60,points:3},{label:"High",minimum:80,points:5}],repeatRule:"ALL_ATTEMPTS",version:null};
     assert.equal((await call("/academic-records/policies",hod,"PUT",fields)).status,403);
     assert.equal((await call("/academic-records/policies",admin,"PUT",{...fields,components:[{name:"Test",weight:50}]})).status,422);
-    policy=await success(await call("/academic-records/policies",admin,"PUT",fields));
+    const {programmeId:ignored,...departmentPolicy}=fields;
+    policy=await success(await call("/academic-records/policies",admin,"PUT",{...departmentPolicy,departmentId:department.id}));
     assert.equal((await success(await call("/academic-records/student/summary?enrolmentId="+enrolment.id,student))).policy,null);
     assert.equal((await call("/academic-records/policies/"+policy.id+"/approve",admin,"POST",{version:policy.updatedAt,institutionalConfirmation:false})).status,422);
     policy=await success(await call("/academic-records/policies/"+policy.id+"/approve",admin,"POST",{version:policy.updatedAt,institutionalConfirmation:true}));
@@ -58,7 +59,7 @@ test("approved weighting, private GPA, formal corrections, transcripts and manua
       batch=await success(await call("/academic-flow/results/"+batch.id+"/transition",hod,"POST",{action:"SUBMIT",version:batch.updatedAt,note:""}));
       batch=await success(await call("/academic-flow/results/"+batch.id+"/transition",officer,"POST",{action:"FORWARD",version:batch.updatedAt,note:""}));
       assert.equal((await success(await call("/academic-flow/student/results?enrolmentId="+enrolment.id,student))).length,i);
-      batch=await success(await call("/academic-flow/results/"+batch.id+"/transition",general,"POST",{action:"PUBLISH",version:batch.updatedAt,note:""}));
+      batch=await success(await call("/academic-flow/results/"+batch.id+"/transition",general,"POST",{action:"PUBLISH",version:batch.updatedAt,note:"",institutionalApprovalConfirmed:true}));
       entries.push((await prisma.courseResultEntry.findFirst({where:{batchId:batch.id}})).id);
       const summary=await success(await call("/academic-records/student/summary?enrolmentId="+enrolment.id,student));
       if(i===0) assert.equal(summary.cgpa.value,null);

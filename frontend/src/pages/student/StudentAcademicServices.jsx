@@ -14,8 +14,8 @@ function EnrolmentPicker({ value, onChange }) {
   useEffect(()=>{if(!initialized.current&&latest){initialized.current=true;setSessionId(latest.session.id);onChange(latest.id);}},[latest?.id,onChange]);
   const sessions = [...new Map(items.map((item) => [item.session.id, item.session])).values()];
   return <section className="student-card student-field-grid">
-    <label>Academic session<select value={sessionId} onChange={(event) => { setSessionId(event.target.value); onChange(""); }}><option value="">Select session</option>{sessions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-    <label>Level<select value={value} disabled={!sessionId} onChange={(event) => onChange(event.target.value)}><option value="">Select level</option>{items.filter((item) => item.session.id === sessionId).map((item) => <option key={item.id} value={item.id}>{item.level.name} · {item.programme.name}</option>)}</select></label>
+    <label>Academic session<select value={sessionId} onChange={(event) => { const next=event.target.value;setSessionId(next);onChange(items.find(item=>item.session.id===next)?.id||""); }}><option value="">Select session</option>{sessions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+    <label>Level<select value={value} disabled={!sessionId} onChange={(event) => onChange(event.target.value)}><option value="">Select level</option>{items.filter((item) => item.session.id === sessionId).map((item) => <option key={item.id} value={item.id}>{item.level.name} · {item.programme.department.name}</option>)}</select></label>
     {!items.length && <p>Confirm your academic assignment in Academic record first.</p>}
   </section>;
 }

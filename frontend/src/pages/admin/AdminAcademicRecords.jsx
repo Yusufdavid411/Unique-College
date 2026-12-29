@@ -11,13 +11,14 @@ export function GradingPolicies() {
   const {session:currentSession}=useCurrentAcademicSession();
   const confirm = useConfirmation();
   const [options,setOptions] = useState(null);
-  const [scope,setScope] = useState({ programmeId:"", sessionId:"" });
+  const [scope,setScope] = useState({ departmentId:"", sessionId:"" });
   const [fields,setFields] = useState(emptyPolicy);
   const [revision,setRevision] = useState(0);
   const [error,setError] = useState("");
   const [busy,setBusy] = useState(false);
   useEffect(()=>{if(currentSession && options?.sessions.some(s=>s.id===currentSession.id))setScope(old=>old.sessionId?old:{...old,sessionId:currentSession.id});},[currentSession?.id,options]);
-  const selected = options?.policies.find(item => item.programmeId === scope.programmeId && item.sessionId === scope.sessionId);
+  const linked=options?.programmes.filter(item=>item.departmentId===scope.departmentId)||[];
+  const selected = linked.length===1?options?.policies.find(item => item.programmeId === linked[0].id && item.sessionId === scope.sessionId):null;
   useEffect(() => {
     const controller = new AbortController();
     api.get("/academic-records/policies", { signal: controller.signal }).then(({ data }) => { if (!controller.signal.aborted) setOptions(data.data); }).catch(failure => { if (!controller.signal.aborted) setError(apiErrorMessage(failure)); });
@@ -35,19 +36,19 @@ export function GradingPolicies() {
     } catch (failure) { setError(apiErrorMessage(failure)); } finally { setBusy(false); }
   }
   async function approve() {
-    if (busy || !await confirm({ title: "Approve institutional grading policy?", message: "Confirm the school has authorized these exact weights, thresholds, points and repeat rule. Approval locks this policy for the programme/session; published legacy results will not be regraded.", confirmLabel: "Approve saved policy" })) return;
+    if (busy || !await confirm({ title: "Approve institutional grading policy?", message: "Confirm the school has authorized these exact weights, thresholds, points and repeat rule. Approval locks this policy for the department/session; published legacy results will not be regraded.", confirmLabel: "Approve saved policy" })) return;
     setBusy(true);setError("");
     try { await api.post(`/academic-records/policies/${selected.id}/approve`, { version: selected.updatedAt, institutionalConfirmation:true });setRevision(value=>value+1); } catch(failure){setError(apiErrorMessage(failure));} finally{setBusy(false);}
   }
   const locked = selected?.status==="APPROVED";
   const dirty = selected && (fields.name !== selected.name || Number(fields.scaleMax) !== Number(selected.scaleMax) || fields.repeatRule !== selected.repeatRule || JSON.stringify(fields.components.map(part=>[part.name,Number(part.weight)])) !== JSON.stringify(selected.components.map(part=>[part.name,part.weight])) || JSON.stringify(fields.bands.map(band=>[band.label,Number(band.minimum),Number(band.points)])) !== JSON.stringify(selected.bands.map(band=>[band.label,band.minimum,band.points])));
-  return <section className="form-panel"><h2>Grading scales & assessment weighting</h2><p>Enter approved policy values for a particular programme and session. No grade bands, grade points or assessment weights are assumed.</p><ErrorToast message={error} />
+  return <section className="form-panel"><h2>Grading scales & assessment weighting</h2><p>Enter approved policy values for a particular department and session. No grade bands, grade points or assessment weights are assumed.</p><ErrorToast message={error} />
     {!options ? <p role="status">Loading academic options…</p> : <>
       <div className="student-field-grid">
-        <label>Programme<select value={scope.programmeId} disabled={busy} onChange={event=>setScope({...scope,programmeId:event.target.value})}><option value="">Choose programme</option>{options.programmes.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-        <label>Academic session<select value={scope.sessionId} disabled={busy} onChange={event=>setScope({...scope,sessionId:event.target.value})}><option value="">Choose session</option>{options.sessions.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+        <label>Department<select aria-label="Grading department" value={scope.departmentId} disabled={busy} onChange={event=>setScope({...scope,departmentId:event.target.value})}><option value="">Choose department</option>{options.departments.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+        <label>Academic session<select aria-label="Grading academic session" value={scope.sessionId} disabled={busy} onChange={event=>setScope({...scope,sessionId:event.target.value})}><option value="">Choose session</option>{options.sessions.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
       </div>
-      {scope.programmeId && scope.sessionId && <form className="student-form" onSubmit={save}><p>Status: {selected?.status || "Not configured"}</p>
+      {linked.length>1&&<p>Conflicting study records need administrator review before policy setup.</p>}{scope.departmentId && scope.sessionId && linked.length<=1 && <form className="student-form" onSubmit={save}><p>Status: {selected?.status || "Not configured"}</p>
         <fieldset className="student-form" disabled={busy||locked}>
           <label>Policy name<input required maxLength={80} value={fields.name} onChange={event=>setFields({...fields,name:event.target.value})} /></label>
           <label>Maximum grade point<input type="number" min=".01" max={100} step=".01" required value={fields.scaleMax} onChange={event=>setFields({...fields,scaleMax:event.target.value})} /></label>

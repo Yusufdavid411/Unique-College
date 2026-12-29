@@ -1,3 +1,4 @@
+import { resolveDepartmentProgramme } from "../services/studentRecords.js";
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../config/prisma.js";
@@ -19,24 +20,27 @@ const serial = { isolationLevel: "Serializable", maxWait: 10000, timeout: 25000 
 const reason = z.string().trim().min(5).max(1000);
 const version = z.string().datetime();
 const actionNote = z.string().trim().max(1000).default("");
-const policyInput = policyFieldsSchema.extend({ programmeId: uuid, sessionId: uuid, version: versionSchema }).strict();
+const policyInput = policyFieldsSchema.extend({ programmeId: uuid.optional(), departmentId:uuid.optional(), sessionId: uuid, version: versionSchema }).strict().refine(value=>value.programmeId||value.departmentId,"Choose a department.");
 const programmeSelect = { id: true, name: true, code: true, departmentId: true };
 const studentSelect = { id: true, user: { select: { name: true } }, application: { select: { studentNumber: true } } };
 const eligibleStudent = { user: { role: "STUDENT", isActive: true }, application: { status: "ADMITTED" } };
 
 router.get("/policies", admin, asyncHandler(async (req, res) => {
-  const [programmes, sessions, policies] = await Promise.all([
+  const [programmes, sessions, policies, departments] = await Promise.all([
     prisma.academicProgramme.findMany({ where: { isActive: true, department: { isActive: true } }, select: programmeSelect, orderBy: { name: "asc" } }),
     prisma.academicSession.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { startsAt: "desc" } }),
-    prisma.academicGradingPolicy.findMany({ include: { programme: { select: programmeSelect }, session: { select: { name: true } } }, orderBy: { createdAt: "desc" }, take: 200 })
+    prisma.academicGradingPolicy.findMany({ include: { programme: { select: programmeSelect }, session: { select: { name: true } } }, orderBy: { createdAt: "desc" }, take: 200 }),
+    prisma.academicDepartment.findMany({where:{isActive:true},select:{id:true,name:true},orderBy:{name:"asc"}})
   ]);
-  ok(res, { programmes, sessions, policies });
+  ok(res, { programmes, sessions, policies, departments });
 }));
 router.put("/policies", admin, asyncHandler(async (req, res) => {
-  const { programmeId, sessionId, version, ...fields } = policyInput.parse(req.body);
+  const { programmeId:providedProgrammeId, departmentId, sessionId, version, ...fields } = policyInput.parse(req.body);
   const data = validatePolicy(fields);
   ok(res, await auditedMutation(prisma, { actorId: req.user.id, action: "grading_policy.draft_saved", targetType: "grading_policy" }, async (database) => {
-    if (!await database.academicProgramme.findFirst({ where: { id: programmeId, isActive: true, department: { isActive: true } } }) || !await database.academicSession.findFirst({ where: { id: sessionId, isActive: true } })) throw fail("Select an active programme and session.", 422);
+    const programme=await resolveDepartmentProgramme(database,departmentId,providedProgrammeId,req.user.id);
+    if (!programme || !await database.academicSession.findFirst({ where: { id: sessionId, isActive: true } })) throw fail("Select an active department and session.", 422);
+    const programmeId=programme.id;
     const current = await database.academicGradingPolicy.findUnique({ where: { programmeId_sessionId: { programmeId, sessionId } } });
     checkVersion(current, version);
     if (current?.status === "APPROVED") throw fail("An approved policy is immutable for this programme/session.");

@@ -16,7 +16,7 @@ const name = z.string().trim().min(2).max(200);
 const types = {
   departments: { model: "academicDepartment", schema: z.object({ code: optionalCode, name }).strict() },
   programmes: { model: "academicProgramme", schema: z.object({ code: optionalCode, name, departmentId: z.string().uuid() }).strict() },
-  sessions: { model: "academicSession", schema: z.object({ name, startsAt: z.coerce.date(), endsAt: z.coerce.date(), semesterCount:z.coerce.number().int().min(1).max(2).default(2) }).strict().refine((value) => value.endsAt > value.startsAt, { path: ["endsAt"], message: "Session end date must follow its start date" }) },
+  sessions: { model: "academicSession", schema: z.object({ name:name.optional(), startsAt: z.coerce.date(), endsAt: z.coerce.date(), semesterCount:z.coerce.number().int().min(1).max(2).default(2) }).strict().refine((value) => value.endsAt > value.startsAt, { path: ["endsAt"], message: "Session end date must follow its start date" }).transform(value=>{const first=value.startsAt.getUTCFullYear(),last=value.endsAt.getUTCFullYear();return {...value,name:value.name||(first===last?String(first):`${first}/${last}`)};}) },
   levels: { model: "academicLevel", schema: z.object({ code: optionalCode, name }).strict() }
 };
 const serial = { isolationLevel: "Serializable", timeout: 15000 };

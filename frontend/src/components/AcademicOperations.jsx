@@ -88,10 +88,10 @@ function CourseResults({ courseId }) {
     finally { setBusy(false); }
   }
   async function transition(action) {
-    if (busy || !await confirm({ title: action === "PUBLISH" ? "Publish student results?" : "Move result batch?", message: action === "PUBLISH" ? "These scores become visible to the registered students and cannot be overwritten." : "The next officer will receive this batch. Review the scores before continuing.", confirmLabel: "Confirm" })) return;
+    if (busy || !await confirm({ title: action === "PUBLISH" ? "Publish student results?" : "Move result batch?", message: action === "PUBLISH" ? "Confirm the college’s authorized academic authority has formally approved these results. Publishing makes the scores visible to registered students; changes must follow the correction process." : "The next officer will receive this batch. Review the scores before continuing.", confirmLabel: "Confirm" })) return;
     setBusy(true); setError("");
     try {
-      await api.post(`/academic-flow/results/${record.batch.id}/transition`, { action, note, version: record.batch.updatedAt });
+      await api.post(`/academic-flow/results/${record.batch.id}/transition`, { action, note, version: record.batch.updatedAt, ...(action==="PUBLISH"?{institutionalApprovalConfirmed:true}:{}) });
       setNote(""); setRevision((value) => value + 1);
     } catch (failure) { setError(apiErrorMessage(failure)); }
     finally { setBusy(false); }
