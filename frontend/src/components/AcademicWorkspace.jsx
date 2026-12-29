@@ -27,7 +27,7 @@ export default function AcademicWorkspace({ mode = "all" }) {
   const [loading, setLoading] = useState(false);
   const [revision, setRevision] = useState(0);
   const [responsibility, setResponsibility] = useState("HOD");
-  const missingAcademicRecords = options ? [["departments","departments"],["programmes","programmes"],["sessions","academic sessions"],["levels","levels"]].filter(([key])=>!options[key]?.some(item=>item.isActive)).map(([,label])=>label) : [];
+  const missingAcademicRecords = options ? [["departments","departments"],["sessions","academic sessions"],["levels","levels"]].filter(([key])=>!options[key]?.some(item=>item.isActive)).map(([,label])=>label) : [];
   const sessionCount=options?.sessions.find(item=>item.id===filter.sessionId)?.semesterCount||2;
   const inheritedSemester=filter.sessionId===currentSession?.id&&currentSemester?String(currentSemester):"";
   const rawSemester=semester??inheritedSemester;
@@ -127,8 +127,7 @@ export default function AcademicWorkspace({ mode = "all" }) {
         </div>
         <label>Semester<select aria-label="Semester filter" value={selectedSemester} onChange={e=>setSemester(e.target.value)}><option value="">Both semesters</option><option value="1">First semester</option>{sessionCount===2&&<option value="2">Second semester</option>}</select></label>
         {!Object.values(filter).every(Boolean) ? <p>Select department, session and level.</p> : showSubjects ? <>
-          {canManage&&!availableProgrammes.length&&<p role="status">This department has no active enrolment programme yet. {admin?"Use Settings → Academic setup → Use for student enrolment.":"Ask the administrator to enable this department for student enrolment."}</p>}{canManage && availableProgrammes.length>0 && <details><summary>Add subject</summary><form className="student-form" onSubmit={addCourse}><fieldset className="student-field-grid" disabled={busy}>
-            {availableProgrammes.length===1 ? <label>Course of study<input type="hidden" name="programmeId" value={availableProgrammes[0].id}/><span>{availableProgrammes[0].name}</span></label> : <label>Course of study<select name="programmeId" required defaultValue=""><option value="">Select course of study</option>{availableProgrammes.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label>}
+          {canManage&&availableProgrammes.length>1&&<p role="status">This department has conflicting study records. Ask the administrator to reconcile them.</p>}{canManage && availableProgrammes.length<=1 && <details><summary>Add subject</summary><form className="student-form" onSubmit={addCourse}><fieldset className="student-field-grid" disabled={busy}>
             <label>Semester<select name="semester" defaultValue={selectedSemester||"1"} key={selectedSemester}><option value="1">First semester</option>{sessionCount===2&&<option value="2">Second semester</option>}</select></label>
             <label>Official course code<input name="code" required maxLength={30} placeholder="e.g. CHS101" /></label>
             <label>Subject title<input name="title" required minLength={2} maxLength={200} /></label>

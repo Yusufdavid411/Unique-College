@@ -5,7 +5,7 @@ import { prisma } from "../config/prisma.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { auditedMutation } from "./audit.js";
 import { studentCredentials } from "./studentIdentity.js";
-import { studentProfileData } from "./studentRecords.js";
+import { studentProfileData, resolveDepartmentProgramme } from "./studentRecords.js";
 import { fail, uuid } from "./academicFlow.js";
 
 function phoneIdentity(value) {
@@ -17,7 +17,7 @@ export const directAdmissionSchema = z.object({
   email: z.string().trim().email().max(254).transform(value => value.toLowerCase()),
   phoneNumber: z.string().trim().min(7).max(30).regex(/^[+\d\s()-]+$/)
     .refine(value => /^\d{7,15}$/.test(phoneIdentity(value)), "Enter a valid contact phone number."),
-  departmentId: uuid, programmeId: uuid, sessionId: uuid, levelId: uuid,
+  departmentId: uuid, programmeId: uuid.optional(), sessionId: uuid, levelId: uuid,
   reason: z.string().trim().min(5).max(1000), confirmed: z.literal(true)
 }).strict();
 
@@ -32,7 +32,7 @@ export async function createDirectStudentAdmission(database, actorId, input) {
     const actor = await transaction.user.findFirst({ where: { id: actorId, role: "ADMIN", isActive: true }, select: { id: true } });
     if (!actor) throw fail("An active administrator must confirm direct admission.", 403);
     const [programme, session, level] = await Promise.all([
-      transaction.academicProgramme.findFirst({ where: { id: input.programmeId, departmentId: input.departmentId, isActive: true, department: { isActive: true } }, include: { department: true } }),
+      resolveDepartmentProgramme(transaction,input.departmentId,input.programmeId,actorId),
       transaction.academicSession.findFirst({ where: { id: input.sessionId, isActive: true } }),
       transaction.academicLevel.findFirst({ where: { id: input.levelId, isActive: true } })
     ]);

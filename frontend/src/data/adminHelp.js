@@ -2,7 +2,7 @@
 // with the actual administrator workspace when workflows change.
 const settings = "/admin/settings";
 const academic = settings + "?tab=academic";
-const staff = (view) => settings + "?tab=staff&view=" + view;
+const staff = (view) => "/admin/staff?view=" + view;
 const school = settings + "?tab=school";
 const students = "/admin/students";
 const applications = "/admin/applications";
@@ -26,12 +26,12 @@ export const adminHelp = [
       },
       {
         id: "department-levels",
-        title: "Add departments, courses of study and study levels",
+        title: "Add departments and study levels",
         summary: "Create the academic options needed for student enrolments and subjects.",
         keywords: "add create configure department departments programme course study option level 100 200 code registry",
         steps: [
           "In Settings → Academic setup, open Departments & courses offered. Enter the official department name; the code is optional.",
-          "If a department says Study option not set up yet, choose Use for student enrolment. Add any separate study option under Advanced: additional study programmes only if the school needs it.",
+          "Departments are used directly for student enrolment. No separate programme setup is required.",
           "Open Study levels and add the school's official level names. Codes are optional. Disable unused options rather than changing historical records."
         ],
         links: [{ label: "Open Academic setup", path: academic }]
@@ -71,7 +71,7 @@ export const adminHelp = [
         summary: "Give an individual staff member a secure login and an ordinary department membership.",
         keywords: "add new user staff account create login password email temporary password edit name deactivate activate",
         steps: [
-          "Open Settings → Staff & access → Staff accounts. Enter the person's name, email and active department and choose Create staff account.",
+          "Open Staff → Staff accounts. Enter the person's name, email and active department and choose Create staff account.",
           "Share the one-time displayed login details only with that person, securely. Staff sign in through the Staff Portal and can change the password in their Settings.",
           "For the same existing person, find the account and use Edit details. Do not reuse their login for a new office holder. Ordinary membership does not grant HOD or examination authority."
         ],
@@ -83,7 +83,7 @@ export const adminHelp = [
         summary: "Link an existing team member or update their department position without granting system authority.",
         keywords: "ordinary membership staff department team affiliate affiliation duty custom title coordinator lecturer assign position notice",
         steps: [
-          "In Settings → Staff & access → Staff accounts, scroll to Department staff & notices and choose the department.",
+          "In Staff → Staff accounts, scroll to Department staff & notices and choose the department.",
           "In Department team, choose the staff member and their position, then Assign staff. Use Edit position or End membership when the real assignment changes.",
           "Use Department duties for descriptive tasks such as a level coordinator. These labels do not grant formal academic or student-record permissions."
         ],
@@ -95,7 +95,7 @@ export const adminHelp = [
         summary: "Grant the formal academic role, or transfer it while preserving student and staff history.",
         keywords: "HOD head of department exam examination officer general departmental appoint replace transfer replace HOD end appointment academic responsibility",
         steps: [
-          "Open Settings → Staff & access → Academic appointments. Choose an existing active staff member, the responsibility and the department where required.",
+          "Open Staff → Academic appointments. Choose an existing active staff member, the responsibility and the department where required.",
           "Select Assign responsibility. A department appointment gives access only to that department's authorised workflow.",
           "For a change of office holder, select a different active staff account on the existing appointment and choose Transfer, or End appointment to remove its access. Do not overwrite the former person's login. Publish the successor's approved public profile separately in Leadership."
         ],
@@ -107,7 +107,7 @@ export const adminHelp = [
         summary: "Create a permission role and assign only the actions a person needs.",
         keywords: "access permission role security staff permissions administrator admissions registry announcements grant remove revoke",
         steps: [
-          "Open Settings → Staff & access → Permission roles. Create or edit a role with a clear name and select its approved allowed actions.",
+          "Open Staff → Permission roles. Create or edit a role with a clear name and select its approved allowed actions.",
           "Use the staff role assignment section to link the role to the appropriate active staff member. Check the permissions before saving.",
           "Remove access when a person no longer needs it. Formal HOD and exam-officer roles are assigned in Academic appointments, not by inventing a duty label."
         ],
@@ -379,7 +379,7 @@ export const adminHelp = [
         summary: "Use the approved recovery flow rather than sharing or overwriting passwords.",
         keywords: "forgot password reset account recovery login sign in staff applicant email temporary password credentials",
         steps: [
-          "For a staff member, open Settings → Staff & access → Staff accounts and use the password recovery section. For an applicant, open their application and expand Account recovery.",
+          "For a staff member, open Staff → Staff accounts and use the password recovery section. For an applicant, open their application and expand Account recovery.",
           "Confirm the correct account and use the configured recovery option. The individual should follow the recovery instructions privately.",
           "For your own password, open Settings → Account security and use Change password. Never ask another person to disclose their password."
         ],

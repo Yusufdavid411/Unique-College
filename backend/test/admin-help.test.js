@@ -38,3 +38,11 @@ test("help guides have unique identities, concise steps, and valid admin routes 
     }
   }
 });
+
+test("Staff is a standalone admin navigation item immediately before Students; legacy settings route redirects",()=>{
+  const nav=fs.readFileSync(new URL("../../frontend/src/components/AdminLayout.jsx",import.meta.url),"utf8");
+  const settings=fs.readFileSync(new URL("../../frontend/src/pages/admin/AdminSettings.jsx",import.meta.url),"utf8");
+  assert.match(nav,/\["Staff", "\/admin\/staff", Users\],\s*\["Students"/);
+  assert.doesNotMatch(settings,/\["staff","Staff & access"/);
+  assert.match(settings,/requested==="staff".*portalPath\("\/admin\/staff"\)/);
+});

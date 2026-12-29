@@ -56,15 +56,15 @@ export default function ProgressionSettings() {
   }
   return <section className="form-panel progression-settings">
     <h2>Student progression rules</h2>
-    <p>Define the college-approved next level for each programme. No automatic pass marks or academic eligibility are assumed. HODs make individual promotion or repeat decisions. Where no next level is defined, promotion is unavailable; completion must follow the separate approved process.</p>
+    <p>Define the college-approved next level for each department. No automatic pass marks or academic eligibility are assumed. HODs make individual promotion or repeat decisions. Where no next level is defined, promotion is unavailable; completion must follow the separate approved process.</p>
     <ErrorToast message={error} />
     {notice && <p role="status" className="admin-feedback">{notice}</p>}
     {!options ? <><p>{error ? "Unable to load progression settings." : "Loading progression rules…"}</p>{error && <button type="button" className="button secondary" onClick={() => setRevision((n) => n + 1)}>Retry</button>}</> : <>
       <form className="student-form" onSubmit={save}>
         <fieldset className="student-field-grid" disabled={busy}>
-          <label>Programme<select required value={programmeId} onChange={(event) => { setProgramme(event.target.value); setFromLevel(""); setToLevel(""); }}>
-            <option value="">Select programme</option>
-            {options.programmes.map((item) => <option key={item.id} value={item.id}>{item.name}{activeProgramme(item) ? "" : " (inactive)"}</option>)}
+          <label>Department<select required value={programmeId} onChange={(event) => { setProgramme(event.target.value); setFromLevel(""); setToLevel(""); }}>
+            <option value="">Select department</option>
+            {options.programmes.map((item) => <option key={item.id} value={item.id}>{item.department.name}{activeProgramme(item) ? "" : " (inactive)"}</option>)}
           </select></label>
           <label>Current level<select required value={fromLevelId} onChange={(event) => { setFromLevel(event.target.value); setToLevel(""); }}><option value="">Select current level</option>{options.levels.map((item) => <option key={item.id} value={item.id}>{item.name}{item.isActive ? "" : " (inactive)"}</option>)}</select></label>
           <label>Next level<select required value={toLevelId} onChange={(event) => setToLevel(event.target.value)}><option value="">Choose next level</option>{options.levels.filter((item) => item.id !== fromLevelId).map((item) => <option key={item.id} value={item.id} disabled={!item.isActive}>{item.name}{item.isActive ? "" : " (inactive)"}</option>)}</select></label>

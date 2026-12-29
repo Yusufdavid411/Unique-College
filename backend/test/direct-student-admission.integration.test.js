@@ -45,7 +45,8 @@ test("exceptional direct admission is admin-only, auditable, duplicate-safe and 
     assert.equal((await call("/students/direct-admission",adminToken,"POST",{...input,email:applicant.email.toUpperCase()})).status,409);
     assert.equal((await call("/students/direct-admission",adminToken,"POST",{...input,fullName:applicant.name,phoneNumber:"+234-801-234-5678"})).status,409);
     const before=await success(await call("/dashboard/stats",adminToken));
-    const simultaneous=await Promise.all([call("/students/direct-admission",adminToken,"POST",input),call("/students/direct-admission",adminToken,"POST",input)]);
+    const {programmeId:ignoredProgramme,...departmentOnly}=input;
+    const simultaneous=await Promise.all([call("/students/direct-admission",adminToken,"POST",departmentOnly),call("/students/direct-admission",adminToken,"POST",input)]);
     assert.deepEqual(simultaneous.map(r=>r.status).sort(),[200,409]);
     const response=simultaneous.find(r=>r.status===200); assert.match(response.headers.get("cache-control"),/no-store/);
     const created=await success(response);
@@ -101,6 +102,13 @@ test("exceptional direct admission is admin-only, auditable, duplicate-safe and 
     assert.equal((await call("/students/direct-admission",adminToken,"POST",{...input,email:tag+"other@example.invalid"})).status,409);
     assert.equal(await prisma.payment.count({where:{applicationId:created.id}}),0);
     assert.equal(await prisma.applicationStatusHistory.count({where:{applicationId:created.id}}),0);
+    const emptyDept=await prisma.academicDepartment.create({data:{name:tag+"newDepartment",code:tag+"newDepartment"}});departments.push(emptyDept.id);
+    const departmentOnlyAdmission=await success(await call("/students/direct-admission",adminToken,"POST",{...departmentOnly,departmentId:emptyDept.id,fullName:tag+"New department student",email:tag+"newdepartment@example.invalid",phoneNumber:"08098765432"}));
+    const newRow=await prisma.studentProfile.findUnique({where:{id:departmentOnlyAdmission.studentId},include:{enrolments:true}});
+    users.push(newRow.userId);profiles.push(newRow.id);applications.push(newRow.applicationId);enrolments.push(newRow.enrolments[0].id);programmes.push(newRow.enrolments[0].programmeId);
+    const linked=await prisma.academicProgramme.findUnique({where:{id:newRow.enrolments[0].programmeId}});
+    assert.equal(linked.departmentId,emptyDept.id);assert.equal(linked.name,emptyDept.name);assert.equal(linked.codeGenerated,true);
+    assert.equal(await prisma.academicProgramme.count({where:{departmentId:emptyDept.id}}),1);
   } finally {
     server.close();
     await prisma.userRoleAssignment.deleteMany({where:{userId:{in:users}}});

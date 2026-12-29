@@ -1,5 +1,5 @@
 import { lazy, useEffect, useRef, useState } from "react";
-import { Link,useLocation, useSearchParams } from "react-router-dom";
+import { Link,Navigate,useLocation, useSearchParams } from "react-router-dom";
 import {portalPath} from "../../api/portalLinks.js";
 import "../../styles/admin-settings-hub.css";
 import AdminNotice from "../../components/AdminNotice.jsx";
@@ -14,12 +14,8 @@ import { schoolSettingsFormValues, schoolSettingsSections } from "../../data/sch
 import { exampleSubmissionDeadline, watDate } from "../../data/admissionsExamples.js";
 
 const AdminAcademic = lazy(()=>import("./AdminAcademic.jsx"));
-const AdminUsers = lazy(()=>import("./AdminUsers.jsx"));
-const AdminRoles = lazy(()=>import("./AdminRoles.jsx"));
-const AcademicWorkspace = lazy(()=>import("../../components/AcademicWorkspace.jsx"));
 const settingGroups = [
   ["academic","Academic setup","Departments, academic year, levels and subjects"],
-  ["staff","Staff & access","Staff accounts, academic appointments and permission roles"],
   ["school","School & admissions","School profile, website information and application policies"],
   ["security","Account security","Change your password"]
 ];
@@ -31,6 +27,7 @@ export default function AdminSettings() {
   const view = searchParams.get("view");
   const group = settingGroups.find(([id])=>id===tab);
   const open = (id, subview) => setSearchParams(id ? {tab:id,...(subview?{view:subview}:{})} : {});
+  if(requested==="staff")return <Navigate to={portalPath("/admin/staff")+(view?"?view="+encodeURIComponent(view):"")+hash} replace/>;
   return <div className="admin-page">
     <header className="admin-header"><span className="eyebrow">Administration</span><h1>Settings</h1><p>Set up the school here. Daily admissions, classes and results have their own workspaces.</p></header>
     {!tab ? <div className="admin-settings-hub" aria-label="Settings sections">{settingGroups.map(([id,title,description])=><button type="button" key={id} className="student-card settings-hub-card" onClick={()=>open(id)}><strong>{title}</strong><span>{description}</span><span className="settings-hub-open">Open →</span></button>)}</div> : <>
@@ -39,12 +36,7 @@ export default function AdminSettings() {
       {tab==="school" && <SchoolSettings />}
       {tab==="security" && <><ChangePassword embedded/><Link className="button secondary" to={portalPath("/admin/audit")}>Audit history</Link></>}
       {tab==="academic" && <AdminAcademic embedded />}
-      {tab==="staff" && <>
-        <div className="review-filters" role="group" aria-label="Staff settings">
-          {[["accounts","Staff accounts"],["appointments","Academic appointments"],["roles","Permission roles"]].map(([id,title])=><button type="button" key={id} aria-pressed={(view||"accounts")===id} onClick={()=>open("staff",id)}>{title}</button>)}
-        </div>
-        {view==="appointments" ? <AcademicWorkspace mode="appointments" /> : view==="roles" ? <AdminRoles /> : <AdminUsers />}
-      </>}
+
     </>}
   </div>;
 }

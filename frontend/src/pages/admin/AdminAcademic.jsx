@@ -8,7 +8,7 @@ import AcademicWorkspace from "../../components/AcademicWorkspace.jsx";
 import ProgressionSettings from "../../components/ProgressionSettings.jsx";
 import { useCurrentAcademicSession } from "../../context/AcademicSessionContext.jsx";
 
-const sections = [["departments", "Departments & courses offered"], ["sessions", "Academic year (session)"], ["levels", "Study levels"], ["programmes", "Advanced: additional study programmes"]];
+const sections = [["departments", "Departments & courses offered"], ["sessions", "Academic year (session)"], ["levels", "Study levels"]];
 
 export default function AdminAcademic({ embedded = false }) {
   const confirm = useConfirmation();
@@ -121,13 +121,6 @@ export default function AdminAcademic({ embedded = false }) {
     catch(failure){ setError(apiErrorMessage(failure)); }
     finally{ setBusy(false); }
   }
-  async function useDepartmentForStudy(item) {
-    if(busy || !await confirm({title:"Use this department as a course of study?",message:`Use ${item.name} as the academic study option for student enrolment. This does not change website text or assign students.`,confirmLabel:"Set up course of study"}))return;
-    setBusy(true);setError("");
-    try { await api.post("/academic/programmes",{name:item.name,departmentId:item.id});setRevision(value=>value+1);notify({title:"Course of study is ready",message:"Use this department when enrolling students.",type:"info"}); }
-    catch(failure){setError(apiErrorMessage(failure));}
-    finally{setBusy(false);}
-  }
   return <div className="admin-page">
     {!embedded && <header className="admin-header"><span className="eyebrow">Academic registry</span><h1>Academic setup</h1><p>Start with the departments, then the academic year and study levels. Add subjects only when the school has supplied them.</p></header>}
     <ErrorToast message={error} />
@@ -176,10 +169,10 @@ export default function AdminAcademic({ embedded = false }) {
             {type === "sessions" && <span>{item.startsAt.slice(0,10)} — {item.endsAt.slice(0,10)} · {item.semesterCount||2} semester{item.semesterCount===1?"":"s"}</span>}
             {type === "programmes" && item.department && <span>{item.department.name}</span>}
             <small>{item.isActive ? "Available for assignment" : "Unavailable for new assignments"}</small>
-            {type==="departments" && <small>{options.programmes.some(p=>p.departmentId===item.id&&p.isActive) ? "Ready for student enrolment" : "Study option not set up yet"}</small>}
+
           </div>
           <div className="portal-form-actions">{type==="sessions"&&<details><summary>Edit academic session</summary><form className="student-form" key={item.name+item.startsAt+item.endsAt+item.semesterCount} onSubmit={e=>editSession(e,item)}><label>Session name<input name="name" required minLength={2} maxLength={200} defaultValue={item.name}/></label><label>Starts<input type="date" name="startsAt" required defaultValue={item.startsAt.slice(0,10)}/></label><label>Ends<input type="date" name="endsAt" required defaultValue={item.endsAt.slice(0,10)}/></label><label>Number of semesters<select name="semesterCount" defaultValue={item.semesterCount||2}><option value="1">One</option><option value="2">Two</option></select></label><button type="submit" disabled={busy}>Save changes</button></form></details>}{type!=="sessions" && <button type="button" disabled={busy} onClick={()=>startEdit(type,item)}>Edit</button>}
-          {type==="departments" && item.isActive && !options.programmes.some(p=>p.departmentId===item.id) && <button type="button" disabled={busy} onClick={()=>useDepartmentForStudy(item)}>Use for student enrolment</button>}
+
           {type==="departments" && <button type="button" disabled={busy} onClick={()=>removeDepartment(item)}>Delete</button>}
           <button type="button" disabled={busy} onClick={() => toggle(type,item)}>{item.isActive ? "Disable" : "Enable"}</button></div>
           {editing?.id===item.id && editing.type===type && <form className="student-form" onSubmit={saveEdit} style={{flexBasis:"100%",minWidth:0}}>

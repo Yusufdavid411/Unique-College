@@ -1,3 +1,4 @@
+import { resolveDepartmentProgramme } from "../services/studentRecords.js";
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../config/prisma.js";
@@ -100,20 +101,20 @@ router.get("/courses", asyncHandler(async (req, res) => {
 
 router.post("/courses", asyncHandler(async (req, res) => {
   const data = z.object({
-    departmentId: id, programmeId: id, sessionId: id, levelId: id, semester: z.number().int().min(1).max(2),
+    departmentId: id, programmeId: id.optional(), sessionId: id, levelId: id, semester: z.number().int().min(1).max(2),
     code: z.string().trim().min(2).max(30).transform((value) => value.toUpperCase()).pipe(z.string().regex(/^[A-Z0-9 -]+$/)),
     title: z.string().trim().min(2).max(200), creditUnits: z.number().int().min(1).max(30), category: z.enum(["CORE", "ELECTIVE"])
   }).strict().parse(req.body);
   const result = await auditedMutation(prisma, { actorId: req.user.id, action: "academic.course_created", targetType: "academic_course" }, async (database) => {
     if (!await departmentCourseAccess(database, req.user, data.departmentId)) throw denied();
     const [programme, session, level] = await Promise.all([
-      database.academicProgramme.findUnique({ where: { id: data.programmeId }, include: { department: true } }),
+      resolveDepartmentProgramme(database,data.departmentId,data.programmeId,req.user.id),
       database.academicSession.findUnique({ where: { id: data.sessionId } }),
       database.academicLevel.findUnique({ where: { id: data.levelId } })
     ]);
     if (!programme?.isActive || !programme.department.isActive || programme.departmentId !== data.departmentId || !session?.isActive || !level?.isActive) throw Object.assign(new Error("Choose active academic records in this department."), { statusCode: 422 });
     if(data.semester>session.semesterCount)throw Object.assign(new Error("That semester is not available in this session."),{statusCode:422});
-    return database.academicCourse.create({ data: { ...data, createdBy: req.user.id } });
+    return database.academicCourse.create({ data: { ...data, programmeId:programme.id, createdBy: req.user.id } });
   }, { isolationLevel: "Serializable", maxWait: 10000, timeout: 25000 });
   ok(res, result, "Draft course created.");
 }));

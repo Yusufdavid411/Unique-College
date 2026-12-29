@@ -5261,3 +5261,11 @@ th {
 .student-login-simple .student-access-card { min-width: 0; width: 100%; }
 .student-login-logo { width: 64px; height: 64px; object-fit: contain; display: block; margin: 0 auto 18px; }
 .student-login-simple h1 { font-size: clamp(23px, 5vw, 28px); line-height: 1.25; text-align: center; color: #103c58; margin: 0; }
+
+/* Keep new registration visibly separate from existing-student browsing. */
+.student-directory-page { display: grid; gap: 24px; }
+.student-directory-page > .student-card { margin: 0; }
+.student-directory-page .student-directory-filters h2 { margin: 0 0 6px; font-size: 1.1rem; }
+.student-directory-page .student-directory-filters p { margin: 0; }
+.student-directory-page .student-directory-filters .settings-field-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+@media(max-width:700px){ .student-directory-page{gap:20px;} .student-directory-page .student-directory-filters .settings-field-grid{grid-template-columns:1fr;} }

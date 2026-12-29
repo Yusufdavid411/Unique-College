@@ -29,6 +29,7 @@ import AdminGallery from "./pages/admin/AdminGallery.jsx";
 import AdminLeadership from "./pages/admin/AdminLeadership.jsx";
 import AdminMessages from "./pages/admin/AdminMessages.jsx";
 import AdminSettings from "./pages/admin/AdminSettings.jsx";
+const AdminStaff = lazy(()=>import("./pages/admin/AdminStaff.jsx"));
 import AdminAudit from "./pages/admin/AdminAudit.jsx";
 import AdminEvents from "./pages/admin/AdminEvents.jsx";
 import AdminStudents from "./pages/admin/AdminStudents.jsx";
@@ -181,10 +182,11 @@ export default function App() {
         <Route path="messages" element={<AdminMessages />} />
         <Route path="settings" element={<AdminSettings />} />
           <Route path="help" element={<AdminHelp />} />
-        <Route path="roles" element={<Navigate to={portalPath("/admin/settings")+"?tab=staff&view=roles"} replace />} />
+        <Route path="roles" element={<Navigate to={portalPath("/admin/staff")+"?view=roles"} replace />} />
         <Route path="audit" element={<AdminAudit />} />
         <Route path="events" element={<AdminEvents />} />
-        <Route path="users" element={<Navigate to={portalPath("/admin/settings")+"?tab=staff&view=accounts"} replace />} />
+        <Route path="users" element={<Navigate to={portalPath("/admin/staff")+"?view=accounts"} replace />} />
+        <Route path="staff" element={<AdminStaff />} />
         <Route path="students" element={<AdminStudents />} />
         <Route path="students/:id" element={<AdminStudentRecord />} />
         <Route path="academic" element={<Navigate to={portalPath("/admin/settings")+"?tab=academic"} replace />} />

@@ -55,7 +55,7 @@ export default function AdminStudents() {
 
   useEffect(()=>{if(!manualSession&&!periodLoading&&options){const id=options.sessions.some(item=>item.id===currentSession?.id)?currentSession.id:"";setQuery(old=>old.sessionId===id?old:{...old,sessionId:id,page:1});}},[currentSession?.id,options,manualSession,periodLoading]);
 
-  return <div className="admin-page">
+  return <div className="admin-page student-directory-page">
     <header className="admin-header"><span className="eyebrow">Student records</span><h1>Students</h1><p>Choose the academic year first. Department and level are optional filters. Open a student to review their individual details, or expand the relevant student workflow below.</p>{(!staff || user.permissions.includes("applications.read")) && <Link className="button secondary" to={portalPath(staff ? "/staff/applications" : "/admin/applications")}>Review applications</Link>}</header>
     {!staff && <section className="student-card"><button className="button primary" type="button" aria-expanded={showDirectAdmission} onClick={()=>setShowDirectAdmission(value=>!value)}>{showDirectAdmission?"Close add student form":"Add student"}</button>
       {showDirectAdmission && !options && <p>{optionsError?"Academic options could not be loaded. Retry below.":"Loading academic options…"}</p>}
@@ -66,13 +66,13 @@ export default function AdminStudents() {
         setRevision(value => value + 1);
       }} />}
     </section>}
-    <div className="form-panel settings-field-grid">
+    <section className="form-panel student-directory-filters" aria-label="Filter existing students"><div><h2>Filter existing students</h2><p>Choose a session, department or level to view enrolled students.</p></div><div className="settings-field-grid">
       <label>Academic session<select aria-label="Academic session" value={query.sessionId} disabled={!options} onChange={(event) => {setManualSession(event.target.value!==currentSession?.id);setQuery({ page: 1, search, sessionId: event.target.value, departmentId: "", levelId:"" });}}><option value="">Choose a session</option>{options?.sessions.map((session) => <option key={session.id} value={session.id}>{session.name}</option>)}{(unassignedCount!==0||query.sessionId==="unassigned")&&<option value="unassigned">Not yet assigned to a session{unassignedCount!==null?` (${unassignedCount})`:""}</option>}</select></label>
       <label>Department<select aria-label="Department" value={query.departmentId} disabled={!options || !query.sessionId || query.sessionId === "unassigned"} onChange={(event) => setQuery({ ...query, page: 1, departmentId: event.target.value })}><option value="">All departments</option>{options?.departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}</select></label>
       <label>Level<select aria-label="Level" value={query.levelId} disabled={!options || !query.sessionId || query.sessionId === "unassigned"} onChange={event=>setQuery({...query,page:1,levelId:event.target.value})}><option value="">All levels</option>{options?.levels.map(level=><option key={level.id} value={level.id}>{level.name}</option>)}</select></label>
-    </div>
-    {options && query.sessionId && query.sessionId!=="unassigned" && (!options.levels.some(item=>item.isActive)||!options.programmes.some(item=>item.isActive)) && <AdminNotice>Configure study levels and enrolment programmes in <Link to={portalPath("/admin/settings")+"?tab=academic"}>Settings → Academic setup</Link> to assign or filter students by department and level.</AdminNotice>}
-    <AdminDirectorySearch label="Search students" placeholder="Name, email, ID, programme, department or level" value={search} onChange={setSearch} onSearch={(value) => setQuery((current) => ({ ...current, page: 1, search: value }))} disabled={loading || !query.sessionId} />
+    </div></section>
+    {options && query.sessionId && query.sessionId!=="unassigned" && !options.levels.some(item=>item.isActive) && <AdminNotice>Configure study levels in <Link to={portalPath("/admin/settings")+"?tab=academic"}>Settings → Academic setup</Link> to assign or filter students by department and level.</AdminNotice>}
+    <AdminDirectorySearch label="Search students" placeholder="Name, email, ID, department or level" value={search} onChange={setSearch} onSearch={(value) => setQuery((current) => ({ ...current, page: 1, search: value }))} disabled={loading || !query.sessionId} />
     {optionsError && <><AdminNotice type="error">{optionsError}</AdminNotice><button className="button secondary" type="button" onClick={() => setRevision((value) => value + 1)}>Retry academic options</button></>}
     <AdminNotice type="error">{error}</AdminNotice>
     {!query.sessionId ? <p>Choose an academic session to browse its students.</p> : error ? <button className="button secondary" type="button" onClick={() => setRevision((value) => value + 1)}>Try again</button> : <>

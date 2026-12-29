@@ -1,4 +1,5 @@
-import { normalizedAcademicName } from "./academicNames.js";
+import { normalizedAcademicName, departmentNameKey, allocateInternalCode } from "./academicNames.js";
+import { readPublicProgrammeCatalogue } from "./publicProgrammeCatalogue.js";
 export const enrolmentInclude = { programme: { include: { department: true } }, session: true, level: true };
 export const studentInclude = {
   user: { select: { id: true, name: true, email: true, portalUsername: true, officialEmail: true, isActive: true, mustChangePassword: true, role: true } },
@@ -31,4 +32,22 @@ export async function assignEntryAcademicDetails(database, application, profile,
   const matches=programmes.filter(row=>normalizedAcademicName(row.name)===normalizedAcademicName(application.courseOfInterest));
   if(entry.length!==1||matches.length!==1)return null;
   return database.studentEnrolment.upsert({where:{studentId_sessionId:{studentId:profile.id,sessionId:session.id}},update:{},create:{studentId:profile.id,sessionId:session.id,programmeId:matches[0].id,levelId:entry[0].id,assignedBy:actorId}});
+}
+
+// Department is the sole normal selection. Preserve pre-existing internal programme rows and never guess between genuinely distinct historical programmes.
+export async function resolveDepartmentProgramme(database, departmentId, programmeId, actorId) {
+  if(programmeId){const programme=await database.academicProgramme.findUnique({where:{id:programmeId},include:{department:true}});return programme?.isActive&&programme.department?.isActive&&(!departmentId||programme.departmentId===departmentId)?programme:null;}
+  const department=await database.academicDepartment.findFirst({where:{id:departmentId,isActive:true}});
+  if(!department)return null;
+  const records=await database.academicProgramme.findMany({where:{departmentId},include:{department:true}});
+  const active=records.filter(item=>item.isActive);
+  if(active.length===1)return active[0];
+  if(active.length>1)throw Object.assign(new Error("This department contains multiple existing study records. Ask the administrator to reconcile them before assigning a new student."),{statusCode:409});
+  if(records.length)throw Object.assign(new Error("This department's existing study record is inactive. Ask the administrator to review it."),{statusCode:409});
+  const published=await readPublicProgrammeCatalogue(database);
+  const matches=published.items.filter(row=>row.isPublished&&departmentNameKey(row.title)===departmentNameKey(department.name));
+  const name=matches.length===1?matches[0].title:department.name;
+  const programme=await database.academicProgramme.create({data:{departmentId,name,code:await allocateInternalCode(database.academicProgramme,"programmes"),codeGenerated:true},include:{department:true}});
+  await database.auditLog.create({data:{actorId,action:"academic.department_study_link.created",targetType:"academic_record",targetId:programme.id}});
+  return programme;
 }

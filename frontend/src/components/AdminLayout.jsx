@@ -9,6 +9,7 @@ const items = [
   ["Overview", "/admin", LayoutDashboard],
   ["Applications", "/admin/applications", Users],
   ["Screening & exams", "/admin/screening", LayoutDashboard, "applications.review"],
+  ["Staff", "/admin/staff", Users],
   ["Students", "/admin/students", Users, "students.read"],
   ["Teaching timetable", "/admin/timetable", CalendarDays, "academic.manage"],
   ["Announcements", "/admin/announcements", MessageSquare, "announcements.manage"],
@@ -27,7 +28,7 @@ function AdminWorkspace() {
   const { user } = useAuth();
   const available = items.filter(([, , , permission]) => !permission || user?.role === "ADMIN" || user?.permissions?.includes(permission));
   const groups = [
-    {links:available.filter(([,path])=>["/admin","/admin/applications","/admin/screening","/admin/students","/admin/timetable","/admin/announcements"].includes(path))},
+    {links:available.filter(([,path])=>["/admin","/admin/applications","/admin/screening","/admin/staff","/admin/students","/admin/timetable","/admin/announcements"].includes(path))},
     {title:"Website content",links:available.filter(([,path])=>["/admin/news","/admin/events","/admin/gallery","/admin/leadership","/admin/messages"].includes(path))},
     {links:available.filter(([,path])=>["/admin/settings","/admin/help"].includes(path))}
   ].filter(group=>group.links.length);
